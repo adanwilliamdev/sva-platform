@@ -1,149 +1,480 @@
-# SVA - Sua Vaga Aqui 🚀
+# 🚀 SVA — Sua Vaga Aqui
 
-Plataforma de recrutamento com matching inteligente entre candidatos e vagas.
-Esta é a versão **React + Next.js + TypeScript + Node.js** do projeto (antes FastAPI + React/CRA).
+Plataforma de recrutamento com **matching inteligente entre candidatos e vagas**, desenvolvida para conectar empresas e profissionais de forma eficiente.
 
-## Stack
+O sistema oferece gerenciamento de vagas, currículos, candidaturas, entrevistas, comunicação em tempo real e análise de compatibilidade entre candidatos e oportunidades.
 
-| Camada | Antes | Agora |
-|---|---|---|
-| Frontend | React 18 (CRA), React Router, JS | **Next.js 16 (App Router)**, React 19, **TypeScript**, Tailwind 3, Recharts |
-| Backend | Python, FastAPI | **Node.js 20+**, **Express 5**, **TypeScript** |
-| Banco | SQLAlchemy (SQLite / PostgreSQL) | **Kysely** (SQLite / PostgreSQL) |
-| Validação | Pydantic | **Zod** |
-| Auth | JWT + passlib | JWT (`jsonwebtoken`) + `bcryptjs` |
-| Tempo real | python-socketio | **Socket.IO** (agora autenticado) |
-| Matching | scikit-learn (TF-IDF) + difflib | TF-IDF e SequenceMatcher portados para TS (mesmos resultados) |
-| Testes | pytest | **Vitest + Supertest** (75 testes) |
+## 🛠️ Stack
 
-## Estrutura
+| Camada         | Tecnologia                                               |
+| -------------- | -------------------------------------------------------- |
+| Frontend       | Next.js 16, React 19, TypeScript, Tailwind CSS, Recharts |
+| Backend        | Node.js, Express 5, TypeScript                           |
+| Banco de dados | SQLite / PostgreSQL                                      |
+| Query Builder  | Kysely                                                   |
+| Validação      | Zod                                                      |
+| Autenticação   | JWT, jsonwebtoken, bcryptjs                              |
+| Tempo real     | Socket.IO                                                |
+| Matching       | TF-IDF + SequenceMatcher                                 |
+| Testes         | Vitest + Supertest                                       |
+| Infraestrutura | Docker + Docker Compose                                  |
 
-```
+## ✨ Funcionalidades
+
+* 👤 Cadastro e autenticação de usuários
+* 💼 Criação e gerenciamento de vagas
+* 📄 Upload e gerenciamento de currículos
+* 🤖 Matching entre candidatos e vagas
+* 📊 Score de compatibilidade
+* 📝 Gerenciamento de candidaturas
+* 💬 Chat em tempo real
+* 📅 Agendamento e gerenciamento de entrevistas
+* 📈 Dashboard com métricas para recrutadores
+* 🔐 Autenticação baseada em JWT
+* 🛡️ Rate limiting
+* 📎 Suporte a currículos PDF e DOCX
+* 🔔 Sistema de notificações
+* 🐳 Execução com Docker
+
+## 📁 Estrutura do projeto
+
+```text
 sva-platform/
-├── backend/            API Node.js/Express
+├── backend/
 │   ├── src/
-│   │   ├── routes/         auth, jobs, resumes, applications, chat, interviews, analytics
-│   │   ├── services/       aiMatcher (TF-IDF + fuzzy), fileProcessor (PDF/DOCX), notifications
-│   │   ├── middleware/     auth (JWT), rateLimit, error
-│   │   ├── db.ts           tipos das tabelas + criação do schema (SQLite/Postgres)
-│   │   ├── socket.ts       chat em tempo real
-│   │   └── seed.ts         dados de demonstração
+│   │   ├── routes/
+│   │   │   ├── auth
+│   │   │   ├── jobs
+│   │   │   ├── resumes
+│   │   │   ├── applications
+│   │   │   ├── chat
+│   │   │   ├── interviews
+│   │   │   └── analytics
+│   │   ├── services/
+│   │   │   ├── aiMatcher
+│   │   │   ├── fileProcessor
+│   │   │   └── notifications
+│   │   ├── middleware/
+│   │   │   ├── auth
+│   │   │   ├── rateLimit
+│   │   │   └── error
+│   │   ├── db.ts
+│   │   ├── socket.ts
+│   │   └── seed.ts
 │   └── tests/
-├── frontend/           Next.js (App Router)
+│
+├── frontend/
 │   └── src/
-│       ├── app/            páginas (/, /login, /register, /dashboard, /jobs, /post-job, /resume, /applications)
-│       ├── components/     Navbar, PrivateRoute, ChatWidget, dashboards
-│       ├── context/        AuthContext
-│       ├── services/       clientes da API tipados (axios + socket.io)
-│       └── types/          tipos compartilhados do contrato da API
+│       ├── app/
+│       ├── components/
+│       ├── context/
+│       ├── services/
+│       └── types/
+│
 └── docker-compose.yml
 ```
 
-## Como rodar (desenvolvimento)
+## ⚙️ Requisitos
 
-Requisitos: **Node.js 20.12+** (recomendado 22).
+* **Node.js 20.12+**
+* **Node.js 22+ recomendado**
+* npm
+* Docker e Docker Compose
+
+## 🚀 Como executar
+
+### Desenvolvimento
+
+Instale todas as dependências:
 
 ```bash
-# 1) dependências
 npm run install:all
-npm install                      # (raiz: só o "concurrently")
+```
 
-# 2) variáveis de ambiente
-cp backend/.env.example backend/.env       # ajuste SECRET_KEY
+Configure as variáveis de ambiente:
+
+```bash
+cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env.local
+```
 
-# 3) sobe API (:8000) e frontend (:3000) juntos
+Configure principalmente a chave de autenticação:
+
+```env
+SECRET_KEY=your-secret-key
+```
+
+Inicie backend e frontend:
+
+```bash
 npm run dev
 ```
 
-Abra http://localhost:3000. Com `RUN_SEED=true` (padrão do `.env.example`) o banco é populado na primeira execução:
+A aplicação estará disponível em:
 
-- 👔 Recrutador: `recrutador` / `123456`
-- 👨‍💼 Candidato: `adan` / `123456`
-
-Sem `DATABASE_URL`, a API usa **SQLite** em `backend/data/sva.db` (zero configuração). Para PostgreSQL basta definir
-`DATABASE_URL=postgresql://user:senha@host:5432/db`; as tabelas são criadas automaticamente na inicialização.
-
-### Produção
-
-```bash
-npm run build
-npm --prefix backend start     # node dist/server.js
-npm --prefix frontend start
+```text
+http://localhost:3000
 ```
 
-Ou com Docker (API + frontend + PostgreSQL):
+A API será executada em:
+
+```text
+http://localhost:8000
+```
+
+### Dados de demonstração
+
+Com `RUN_SEED=true`, o banco será populado automaticamente com dados de demonstração.
+
+**Recrutador**
+
+```text
+Usuário: recrutador
+Senha: 123456
+```
+
+**Candidato**
+
+```text
+Usuário: adan
+Senha: 123456
+```
+
+## 🗄️ Banco de dados
+
+Sem `DATABASE_URL`, a aplicação utiliza SQLite:
+
+```text
+backend/data/sva.db
+```
+
+Para utilizar PostgreSQL, configure:
+
+```env
+DATABASE_URL=postgresql://user:senha@host:5432/db
+```
+
+As tabelas são criadas automaticamente durante a inicialização.
+
+## 🐳 Docker
+
+Para executar a aplicação completa com Docker:
 
 ```bash
 echo "SECRET_KEY=$(openssl rand -hex 32)" > .env
 docker compose up --build
 ```
 
-> `NEXT_PUBLIC_API_URL` é embutida no bundle do frontend **em tempo de build**. Em produção, ajuste também
-> `ALLOWED_ORIGINS` no backend para a URL pública do frontend. Com a API atrás de proxy/load balancer, use `TRUST_PROXY=1`.
+O ambiente inclui:
 
-## Variáveis de ambiente
+* Frontend Next.js
+* API Node.js
+* PostgreSQL
 
-**Backend** (`backend/.env`, veja `.env.example`): `PORT`, `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `ALLOWED_ORIGINS`,
-`DATABASE_URL`, `RUN_SEED`, `UPLOAD_DIR`, `MAX_UPLOAD_SIZE_MB`, `ALLOWED_RESUME_EXTENSIONS`, `RATE_LIMIT_LOGIN`,
-`RATE_LIMIT_DEFAULT`, `TRUST_PROXY`, `NOTIFICATIONS_ENABLED`, `NOTIFICATION_TIMEZONE`, `SMTP_*`.
+## 🏗️ Produção
 
-Em `NODE_ENV=production` a API **não sobe** com a `SECRET_KEY` padrão.
-
-**Frontend** (`frontend/.env.local`): `NEXT_PUBLIC_API_URL` (padrão `http://localhost:8000`).
-
-## API
-
-O contrato JSON (snake_case, erros em `{ "detail": "..." }`) foi mantido, então clientes existentes continuam funcionando.
-
-| Método | Rota | Descrição |
-|---|---|---|
-| POST | `/auth/register` · `/auth/login` | cadastro / login (aceita JSON, form-urlencoded e multipart) |
-| GET | `/auth/me` | usuário logado |
-| GET | `/jobs/` | vagas ativas (público; `skip`, `limit`, `active_only`) |
-| POST · GET | `/jobs/` · `/jobs/recruiter` · `/jobs/:id` | criar / minhas vagas / detalhe |
-| PUT | `/jobs/:id?is_active=0\|1` | encerrar / reabrir vaga |
-| POST · GET · DELETE | `/resumes/` · `/resumes/:id` | currículos (multipart, PDF/DOCX) |
-| POST | `/applications/` | candidatar-se (calcula o score de compatibilidade) |
-| GET | `/applications/my` · `/applications/job/:id` | do candidato / da vaga (recrutador) |
-| PUT | `/applications/:id/status?status=` | `pending`, `reviewed`, `accepted`, `rejected` |
-| POST · GET | `/chat/conversations/:jobId/start` · `/chat/conversations` | iniciar / listar |
-| GET · POST | `/chat/conversations/:id/messages` | histórico / enviar |
-| POST · GET · PUT · DELETE | `/interviews/` · `/interviews/my` · `/interviews/:id` | entrevistas |
-| GET | `/analytics/recruiter` | métricas do dashboard do recrutador |
-| GET | `/health` | healthcheck |
-
-Socket.IO (mesmo servidor, `path: /socket.io/`): conectar com `auth: { token }`; eventos `join_room`, `send_message`, `new_message`.
-
-## Testes
+Gerar os builds:
 
 ```bash
-npm test                                   # SQLite em memória
-TEST_DATABASE_URL=postgresql://... npm --prefix backend run test:pg   # contra um Postgres descartável
+npm run build
 ```
 
-Inclui testes de **paridade com o Python**: 10 cenários de score e 14 pares de matching difuso cujos valores esperados foram
-gerados pelo código original (scikit-learn 1.8 / difflib), e um teste de login com hash bcrypt gerado pelo passlib.
+Iniciar a API:
 
-## O que mudou em relação à versão Python
+```bash
+npm --prefix backend start
+```
 
-Correções de segurança/bugs encontrados durante a conversão (o contrato da API foi preservado; itens marcados com ➕ são adições compatíveis):
+Iniciar o frontend:
 
-- **Chat (Socket.IO) agora exige JWT.** Antes o cliente informava o próprio `sender_id`/`user_id`, permitindo se passar por outro usuário e entrar em qualquer conversa. Agora o remetente vem do token e só participantes entram na sala.
-- **Currículos:** um recrutador só lê o currículo de quem se candidatou a uma vaga dele (o comentário do código original dizia isso, mas não era verificado). O candidato só pode se candidatar com o **próprio** currículo. Currículo vinculado a candidaturas não pode ser excluído (409).
-- **Validação:** `user_type` restrito a `candidate`/`recruiter`, status de candidatura validado, senha com 6–72 caracteres, candidatura duplicada impedida também por índice único no banco. Vaga encerrada não recebe candidaturas.
-- **Rate limit:** o limite padrão (`RATE_LIMIT_DEFAULT`) agora é de fato aplicado (antes só o login era limitado).
-- **Chat:** ➕ `POST /chat/conversations/:jobId/start` aceita `{ "candidate_id" }` (antes iniciava sempre com o 1º candidato). O widget recebe mensagens em tempo real (o Socket.IO existia no backend mas o frontend usava só polling).
-- **Datas** agora saem em ISO-8601 UTC com `Z` (antes sem fuso, o que gerava horários errados no navegador). Notificações de entrevista usam `NOTIFICATION_TIMEZONE`.
-- ➕ `GET /applications/my` já devolve `job_title`, `job_company`, `job_location` (elimina N+1 no frontend); resumes devolvem `file_name`.
-- Frontend: token expirado limpa a sessão; `alert()` viraram toasts; a URL da API não está mais fixa (`localhost:8000`) em `fetch` solto.
-- Seed usa transação e o matching textual não é mais contaminado pela palavra "None" quando o campo é nulo.
+```bash
+npm --prefix frontend start
+```
 
-## Limitações / pontos de atenção
+Configure as variáveis de ambiente de produção:
 
-- **Sem `/docs` (Swagger).** O FastAPI gerava a documentação automaticamente; aqui a referência é a tabela acima.
-- **Banco existente:** o schema é o mesmo (tabelas e colunas), mas datas antigas do SQLAlchemy (sem fuso) e o formato do SQLite exigem uma migração de dados se você quiser reaproveitar um `sva.db` real. As senhas (bcrypt) continuam válidas. Sem dados a migrar, basta subir com banco novo.
-- O token JWT fica em `localStorage` (como no original). Para endurecer, o próximo passo natural é cookie `httpOnly` + middleware do Next.
-- Rate limit em memória (um processo). Com várias instâncias, use um store compartilhado (ex.: Redis).
-- Uploads ficam no disco local (`UPLOAD_DIR`); em hospedagem sem disco persistente, use volume ou storage de objetos.
-- Os arquivos Docker foram escritos e o build standalone do Next foi validado, mas a imagem em si não foi construída no ambiente da conversão.
+```env
+NEXT_PUBLIC_API_URL=https://api.example.com
+ALLOWED_ORIGINS=https://app.example.com
+TRUST_PROXY=1
+```
+
+> `NEXT_PUBLIC_API_URL` é incorporada ao bundle do frontend durante o processo de build.
+
+## 🔐 Variáveis de ambiente
+
+### Backend
+
+```env
+PORT
+SECRET_KEY
+ACCESS_TOKEN_EXPIRE_MINUTES
+ALLOWED_ORIGINS
+DATABASE_URL
+RUN_SEED
+UPLOAD_DIR
+MAX_UPLOAD_SIZE_MB
+ALLOWED_RESUME_EXTENSIONS
+RATE_LIMIT_LOGIN
+RATE_LIMIT_DEFAULT
+TRUST_PROXY
+NOTIFICATIONS_ENABLED
+NOTIFICATION_TIMEZONE
+SMTP_HOST
+SMTP_PORT
+SMTP_USER
+SMTP_PASSWORD
+```
+
+### Frontend
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+Em produção, utilize uma `SECRET_KEY` segura e mantenha credenciais fora do controle de versão.
+
+## 🔌 API
+
+### Autenticação
+
+| Método | Endpoint         | Descrição           |
+| ------ | ---------------- | ------------------- |
+| `POST` | `/auth/register` | Cadastro            |
+| `POST` | `/auth/login`    | Login               |
+| `GET`  | `/auth/me`       | Usuário autenticado |
+
+### Vagas
+
+| Método | Endpoint          | Descrição                 |
+| ------ | ----------------- | ------------------------- |
+| `GET`  | `/jobs/`          | Lista vagas               |
+| `POST` | `/jobs/`          | Cria uma vaga             |
+| `GET`  | `/jobs/recruiter` | Lista vagas do recrutador |
+| `GET`  | `/jobs/:id`       | Detalhes da vaga          |
+| `PUT`  | `/jobs/:id`       | Atualiza status da vaga   |
+
+### Currículos
+
+| Método   | Endpoint       | Descrição          |
+| -------- | -------------- | ------------------ |
+| `POST`   | `/resumes/`    | Envia currículo    |
+| `GET`    | `/resumes/:id` | Consulta currículo |
+| `DELETE` | `/resumes/:id` | Remove currículo   |
+
+Formatos suportados:
+
+```text
+PDF
+DOCX
+```
+
+### Candidaturas
+
+| Método | Endpoint                   | Descrição                 |
+| ------ | -------------------------- | ------------------------- |
+| `POST` | `/applications/`           | Cria candidatura          |
+| `GET`  | `/applications/my`         | Candidaturas do candidato |
+| `GET`  | `/applications/job/:id`    | Candidatos de uma vaga    |
+| `PUT`  | `/applications/:id/status` | Atualiza status           |
+
+Status disponíveis:
+
+```text
+pending
+reviewed
+accepted
+rejected
+```
+
+### Chat
+
+| Método | Endpoint                           | Descrição       |
+| ------ | ---------------------------------- | --------------- |
+| `POST` | `/chat/conversations/:jobId/start` | Inicia conversa |
+| `GET`  | `/chat/conversations`              | Lista conversas |
+| `GET`  | `/chat/conversations/:id/messages` | Histórico       |
+| `POST` | `/chat/conversations/:id/messages` | Envia mensagem  |
+
+### Entrevistas
+
+| Método   | Endpoint          | Descrição           |
+| -------- | ----------------- | ------------------- |
+| `POST`   | `/interviews/`    | Cria entrevista     |
+| `GET`    | `/interviews/my`  | Lista entrevistas   |
+| `GET`    | `/interviews/:id` | Consulta entrevista |
+| `PUT`    | `/interviews/:id` | Atualiza entrevista |
+| `DELETE` | `/interviews/:id` | Remove entrevista   |
+
+### Analytics
+
+```text
+GET /analytics/recruiter
+```
+
+Retorna métricas utilizadas no dashboard do recrutador.
+
+### Health Check
+
+```text
+GET /health
+```
+
+Retorna o estado da API.
+
+## 🤖 Matching inteligente
+
+O sistema calcula a compatibilidade entre candidatos e vagas utilizando:
+
+* TF-IDF
+* Similaridade textual
+* Comparação de competências
+* Informações profissionais
+* Descrição da vaga
+* Experiência e qualificações
+
+O resultado é apresentado como um **score de compatibilidade**, auxiliando o recrutador na análise dos candidatos.
+
+## 💬 Comunicação em tempo real
+
+O chat utiliza **Socket.IO** para comunicação em tempo real.
+
+Endpoint:
+
+```text
+/socket.io/
+```
+
+Autenticação:
+
+```javascript
+{
+  auth: {
+    token: "JWT_TOKEN"
+  }
+}
+```
+
+Principais eventos:
+
+```text
+join_room
+send_message
+new_message
+```
+
+## 🔒 Segurança
+
+O sistema implementa:
+
+* Autenticação JWT
+* Hash de senhas com bcrypt
+* Autorização por tipo de usuário
+* Proteção de rotas privadas
+* Rate limiting
+* Validação de dados com Zod
+* Controle de acesso a currículos
+* Controle de acesso às conversas
+* Proteção contra candidaturas duplicadas
+* Restrição de candidaturas para vagas encerradas
+* Validação de uploads
+* Controle de tamanho dos arquivos
+
+## 🧪 Testes
+
+Executar todos os testes:
+
+```bash
+npm test
+```
+
+Os testes utilizam SQLite em memória.
+
+Para executar os testes utilizando PostgreSQL:
+
+```bash
+TEST_DATABASE_URL=postgresql://... npm --prefix backend run test:pg
+```
+
+A suíte cobre:
+
+* Autenticação
+* Usuários
+* Vagas
+* Currículos
+* Candidaturas
+* Matching
+* Chat
+* Entrevistas
+* Analytics
+* Validações
+* Controle de acesso
+* Cenários de segurança
+
+## 📱 Frontend
+
+O frontend utiliza **Next.js App Router** e possui páginas para:
+
+```text
+/
+├── login
+├── register
+├── dashboard
+├── jobs
+├── post-job
+├── resume
+└── applications
+```
+
+A aplicação possui componentes reutilizáveis para:
+
+* Navegação
+* Autenticação
+* Dashboards
+* Chat
+* Formulários
+* Listagens
+* Notificações
+
+## ⚠️ Considerações
+
+### JWT
+
+O token de autenticação é armazenado no `localStorage`.
+
+Para ambientes que exigem maior nível de segurança, uma evolução possível é utilizar cookies `httpOnly` com proteção adequada contra CSRF.
+
+### Rate Limiting
+
+O rate limiting utiliza armazenamento em memória.
+
+Em ambientes com múltiplas instâncias, recomenda-se utilizar um armazenamento compartilhado, como Redis.
+
+### Uploads
+
+Os currículos são armazenados localmente através de `UPLOAD_DIR`.
+
+Em ambientes sem armazenamento persistente, recomenda-se utilizar um volume persistente ou serviço de armazenamento de objetos.
+
+## 📌 Status
+
+🚧 **Em desenvolvimento**
+
+Projeto desenvolvido para demonstrar conhecimentos em:
+
+* Next.js
+* React
+* TypeScript
+* Node.js
+* Express
+* PostgreSQL
+* SQLite
+* REST APIs
+* JWT
+* Socket.IO
+* Algoritmos de matching
+* Upload e processamento de arquivos
+* Docker
+* Testes automatizados
+* Segurança de aplicações web
+* Arquitetura full stack
