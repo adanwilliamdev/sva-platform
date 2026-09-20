@@ -1,56 +1,48 @@
+# Sobe API + frontend + PostgreSQL:  docker compose up --build
+# Antes, defina SECRET_KEY (ex.: em um arquivo .env na raiz).
 services:
-  backend:
-    build:
-      context: ./backend
-    container_name: sva-backend
+  db:
+    image: postgres:16-alpine
     environment:
-      SECRET_KEY: troque_por_um_segredo_forte_e_unico
-      ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
-      RUN_SEED: "true"
-      # Por padrão fica em branco -> usa SQLite local (sem depender do
-      # serviço "postgres" abaixo). Para rodar com PostgreSQL, suba com o
-      # profile "postgres" (veja o README) e descomente a linha abaixo:
-      # DATABASE_URL: postgresql+psycopg2://sva_user:sva_password@postgres:5432/sva_db
+      POSTGRES_USER: sva_user
+      POSTGRES_PASSWORD: sva_password
+      POSTGRES_DB: sva_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sva_user -d sva_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      NODE_ENV: production
+      PORT: 8000
+      SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY no .env}
+      DATABASE_URL: postgresql://sva_user:sva_password@db:5432/sva_db
+      ALLOWED_ORIGINS: http://localhost:3000
+      RUN_SEED: ${RUN_SEED:-true}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
     ports:
       - "8000:8000"
-    volumes:
-      - backend_db:/app/data
-      - backend_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
 
   frontend:
     build:
       context: ./frontend
-    container_name: sva-frontend
-    environment:
-      REACT_APP_API_URL: http://localhost:8000
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:
       - "3000:3000"
     depends_on:
       - backend
 
-  # PostgreSQL é opcional e só sobe quando o profile "postgres" é ativado
-  # explicitamente, para não quebrar quem já usa o setup 100% local com
-  # SQLite (comportamento padrão do "docker compose up"):
-  #   docker compose --profile postgres up --build
-  postgres:
-    image: postgres:16-alpine
-    container_name: sva-postgres
-    profiles: ["postgres"]
-    environment:
-      POSTGRES_DB: sva_db
-      POSTGRES_USER: sva_user
-      POSTGRES_PASSWORD: sva_password
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sva_user -d sva_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
 volumes:
-  backend_db:
-  backend_uploads:
-  postgres_data:
+  pgdata:
+  uploads:

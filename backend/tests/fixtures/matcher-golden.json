@@ -1,0 +1,434 @@
+{
+ "cases": [
+  {
+   "name": "seed_java_fullstack",
+   "resume": {
+    "skills": "[\"Java\", \"Spring Boot\", \"React\", \"SQL\", \"JavaScript\", \"Docker\", \"AWS\"]",
+    "experience": "[\"Empresa XPTO - Desenvolvedor Java (2022-2024)\"]",
+    "education": "[\"Universidade Federal - Bacharelado em Computa\\u00e7\\u00e3o\"]",
+    "raw_text": "Experiência com desenvolvimento de aplicações web usando Java, Spring Boot, React, SQL e banco de dados."
+   },
+   "job": {
+    "title": "Desenvolvedor Java Full Stack",
+    "description": "Vaga para desenvolvedor Java com Spring Boot e React",
+    "skills_required": "[\"Java\", \"Spring Boot\", \"React\", \"SQL\"]",
+    "requirements": "[\"Experi\\u00eancia com Java 8+\", \"Conhecimento em Spring Boot\"]"
+   },
+   "score": 79.05,
+   "breakdown": {
+    "skill_match": 100.0,
+    "text_similarity": 47.62,
+    "matched_skills": 4,
+    "total_skills": 4,
+    "matched_skill_names": [
+     "Java",
+     "Spring Boot",
+     "React",
+     "SQL"
+    ],
+    "job_skills": [
+     "Java",
+     "Spring Boot",
+     "React",
+     "SQL"
+    ],
+    "resume_skills": [
+     "Java",
+     "Spring Boot",
+     "React",
+     "SQL",
+     "JavaScript",
+     "Docker",
+     "AWS"
+    ]
+   },
+   "feedback": "Boa compatibilidade. 4/4 habilidades correspondentes."
+  },
+  {
+   "name": "seed_python_django",
+   "resume": {
+    "skills": "[\"Java\", \"Spring Boot\", \"React\", \"SQL\", \"JavaScript\", \"Docker\", \"AWS\"]",
+    "experience": "[\"Empresa XPTO - Desenvolvedor Java (2022-2024)\"]",
+    "education": "[\"Universidade Federal - Bacharelado em Computa\\u00e7\\u00e3o\"]",
+    "raw_text": "Experiência com desenvolvimento de aplicações web usando Java, Spring Boot, React, SQL e banco de dados."
+   },
+   "job": {
+    "title": "Desenvolvedor Python Pleno",
+    "description": "Vaga para desenvolvedor Python com Django",
+    "skills_required": "[\"Python\", \"Django\", \"PostgreSQL\"]",
+    "requirements": "[\"Experi\\u00eancia com Django\", \"Conhecimento em PostgreSQL\"]"
+   },
+   "score": 20.67,
+   "breakdown": {
+    "skill_match": 33.33,
+    "text_similarity": 1.67,
+    "matched_skills": 1,
+    "total_skills": 3,
+    "matched_skill_names": [
+     "PostgreSQL"
+    ],
+    "job_skills": [
+     "Python",
+     "Django",
+     "PostgreSQL"
+    ],
+    "resume_skills": [
+     "Java",
+     "Spring Boot",
+     "React",
+     "SQL",
+     "JavaScript",
+     "Docker",
+     "AWS"
+    ]
+   },
+   "feedback": "Baixa compatibilidade. O candidato pode não ser adequado."
+  },
+  {
+   "name": "seed_dados",
+   "resume": {
+    "skills": "[\"Java\", \"Spring Boot\", \"React\", \"SQL\", \"JavaScript\", \"Docker\", \"AWS\"]",
+    "experience": "[\"Empresa XPTO - Desenvolvedor Java (2022-2024)\"]",
+    "education": "[\"Universidade Federal - Bacharelado em Computa\\u00e7\\u00e3o\"]",
+    "raw_text": "Experiência com desenvolvimento de aplicações web usando Java, Spring Boot, React, SQL e banco de dados."
+   },
+   "job": {
+    "title": "Analista de Dados",
+    "description": "Vaga para analista de dados com SQL e Python",
+    "skills_required": "[\"SQL\", \"Python\", \"Power BI\"]",
+    "requirements": "[\"Experi\\u00eancia com SQL\", \"Conhecimento em Power BI\"]"
+   },
+   "score": 22.66,
+   "breakdown": {
+    "skill_match": 33.33,
+    "text_similarity": 6.64,
+    "matched_skills": 1,
+    "total_skills": 3,
+    "matched_skill_names": [
+     "SQL"
+    ],
+    "job_skills": [
+     "SQL",
+     "Python",
+     "Power BI"
+    ],
+    "resume_skills": [
+     "Java",
+     "Spring Boot",
+     "React",
+     "SQL",
+     "JavaScript",
+     "Docker",
+     "AWS"
+    ]
+   },
+   "feedback": "Baixa compatibilidade. O candidato pode não ser adequado."
+  },
+  {
+   "name": "full_pipeline_test",
+   "resume": {
+    "skills": "[\"Python\", \"Django\", \"SQL\"]",
+    "experience": "[\"Dev Python - 3 anos\"]",
+    "education": "[\"Ciencia da Computacao\"]",
+    "raw_text": "Desenvolvedor Python com experiencia em Django e APIs REST"
+   },
+   "job": {
+    "title": "Desenvolvedor Python",
+    "description": "Vaga para desenvolvedor Python com Django e PostgreSQL",
+    "skills_required": "[\"Python\", \"Django\", \"PostgreSQL\"]",
+    "requirements": ""
+   },
+   "score": 75.46,
+   "breakdown": {
+    "skill_match": 100.0,
+    "text_similarity": 38.66,
+    "matched_skills": 3,
+    "total_skills": 3,
+    "matched_skill_names": [
+     "Python",
+     "Django",
+     "PostgreSQL"
+    ],
+    "job_skills": [
+     "Python",
+     "Django",
+     "PostgreSQL"
+    ],
+    "resume_skills": [
+     "Python",
+     "Django",
+     "SQL"
+    ]
+   },
+   "feedback": "Boa compatibilidade. 3/3 habilidades correspondentes."
+  },
+  {
+   "name": "fuzzy_spring",
+   "resume": {
+    "skills": "[\"Spring\", \"Java\", \"Postgres\"]",
+    "experience": "[]",
+    "education": "[]",
+    "raw_text": ""
+   },
+   "job": {
+    "title": "Backend Java",
+    "description": "Serviços com Spring Boot e PostgreSQL",
+    "skills_required": "[\"Spring Boot\",\"Java\",\"PostgreSQL\",\"Kafka\"]",
+    "requirements": ""
+   },
+   "score": 52.78,
+   "breakdown": {
+    "skill_match": 75.0,
+    "text_similarity": 19.44,
+    "matched_skills": 3,
+    "total_skills": 4,
+    "matched_skill_names": [
+     "Spring Boot",
+     "Java",
+     "PostgreSQL"
+    ],
+    "job_skills": [
+     "Spring Boot",
+     "Java",
+     "PostgreSQL",
+     "Kafka"
+    ],
+    "resume_skills": [
+     "Spring",
+     "Java",
+     "Postgres"
+    ]
+   },
+   "feedback": "Compatibilidade moderada. 3/4 habilidades correspondem."
+  },
+  {
+   "name": "csv_skills_plain_text",
+   "resume": {
+    "skills": "Python, Django, SQL",
+    "experience": "Trabalhei três anos com APIs",
+    "education": "",
+    "raw_text": "análise de dados e automação de processos"
+   },
+   "job": {
+    "title": "Engenheiro de Dados",
+    "description": "Pipelines de dados, automação e análise em larga escala",
+    "skills_required": "Python, Spark, SQL",
+    "requirements": "Experiência com pipelines"
+   },
+   "score": 47.14,
+   "breakdown": {
+    "skill_match": 66.67,
+    "text_similarity": 17.86,
+    "matched_skills": 2,
+    "total_skills": 3,
+    "matched_skill_names": [
+     "Python",
+     "SQL"
+    ],
+    "job_skills": [
+     "Python",
+     "Spark",
+     "SQL"
+    ],
+    "resume_skills": [
+     "Python",
+     "Django",
+     "SQL"
+    ]
+   },
+   "feedback": "Compatibilidade moderada. 2/3 habilidades correspondem."
+  },
+  {
+   "name": "accents_and_bigrams",
+   "resume": {
+    "skills": "[\"Gestão de Projetos\",\"Liderança\"]",
+    "experience": "[\"Coordenação de equipes de vendas por 5 anos\"]",
+    "education": "[\"Administração\"]",
+    "raw_text": "Gestão de projetos, liderança de equipes e planejamento estratégico. Coordenação de vendas."
+   },
+   "job": {
+    "title": "Gerente Comercial",
+    "description": "Liderança de equipes de vendas e planejamento estratégico comercial",
+    "skills_required": "[\"Gestão de Projetos\",\"Vendas\",\"Negociação\"]",
+    "requirements": "Coordenação de equipes"
+   },
+   "score": 37.33,
+   "breakdown": {
+    "skill_match": 33.33,
+    "text_similarity": 43.32,
+    "matched_skills": 1,
+    "total_skills": 3,
+    "matched_skill_names": [
+     "Gestão de Projetos"
+    ],
+    "job_skills": [
+     "Gestão de Projetos",
+     "Vendas",
+     "Negociação"
+    ],
+    "resume_skills": [
+     "Gestão de Projetos",
+     "Liderança"
+    ]
+   },
+   "feedback": "Baixa compatibilidade. O candidato pode não ser adequado."
+  },
+  {
+   "name": "unrelated",
+   "resume": {
+    "skills": "[\"Confeitaria\"]",
+    "experience": "[\"Chef de cozinha\"]",
+    "education": "[]",
+    "raw_text": "Chef de cozinha especializado em confeitaria francesa"
+   },
+   "job": {
+    "title": "Engenheiro de Dados",
+    "description": "Vaga para engenheiro de dados com Spark e Kafka",
+    "skills_required": "[\"Spark\",\"Kafka\"]",
+    "requirements": ""
+   },
+   "score": 0.0,
+   "breakdown": {
+    "skill_match": 0.0,
+    "text_similarity": 0.0,
+    "matched_skills": 0,
+    "total_skills": 2,
+    "matched_skill_names": [],
+    "job_skills": [
+     "Spark",
+     "Kafka"
+    ],
+    "resume_skills": [
+     "Confeitaria"
+    ]
+   },
+   "feedback": "Baixa compatibilidade. O candidato pode não ser adequado."
+  },
+  {
+   "name": "no_job_skills",
+   "resume": {
+    "skills": "[\"Python\"]",
+    "experience": "[]",
+    "education": "[]",
+    "raw_text": "Python Python Python"
+   },
+   "job": {
+    "title": "Python",
+    "description": "Python Python Python",
+    "skills_required": "",
+    "requirements": ""
+   },
+   "score": 40.0,
+   "breakdown": {
+    "skill_match": 0.0,
+    "text_similarity": 100.0,
+    "matched_skills": 0,
+    "total_skills": 0,
+    "matched_skill_names": [],
+    "job_skills": [],
+    "resume_skills": [
+     "Python"
+    ]
+   },
+   "feedback": "Compatibilidade moderada. 0/0 habilidades correspondem."
+  },
+  {
+   "name": "stopword_only",
+   "resume": {
+    "skills": "[]",
+    "experience": "[]",
+    "education": "[]",
+    "raw_text": "de a o que"
+   },
+   "job": {
+    "title": "",
+    "description": "para com em",
+    "skills_required": "[]",
+    "requirements": ""
+   },
+   "score": 0.0,
+   "breakdown": {
+    "skill_match": 0.0,
+    "text_similarity": 0.0,
+    "matched_skills": 0,
+    "total_skills": 0,
+    "matched_skill_names": [],
+    "job_skills": [],
+    "resume_skills": []
+   },
+   "feedback": "Baixa compatibilidade. O candidato pode não ser adequado."
+  }
+ ],
+ "fuzzy": [
+  {
+   "a": "spring",
+   "b": "spring boot",
+   "ratio": 1.0
+  },
+  {
+   "a": "postgres",
+   "b": "postgresql",
+   "ratio": 1.0
+  },
+  {
+   "a": "javascript",
+   "b": "java",
+   "ratio": 1.0
+  },
+  {
+   "a": "react",
+   "b": "reactjs",
+   "ratio": 1.0
+  },
+  {
+   "a": "node.js",
+   "b": "nodejs",
+   "ratio": 0.9230769230769231
+  },
+  {
+   "a": "kubernetes",
+   "b": "kubernets",
+   "ratio": 0.9473684210526315
+  },
+  {
+   "a": "power bi",
+   "b": "powerbi",
+   "ratio": 0.9333333333333333
+  },
+  {
+   "a": "c++",
+   "b": "c#",
+   "ratio": 0.4
+  },
+  {
+   "a": "machine learning",
+   "b": "deep learning",
+   "ratio": 0.6896551724137931
+  },
+  {
+   "a": "sql",
+   "b": "mysql",
+   "ratio": 1.0
+  },
+  {
+   "a": "gestão de projetos",
+   "b": "gestao de projetos",
+   "ratio": 0.9444444444444444
+  },
+  {
+   "a": "aws",
+   "b": "azure",
+   "ratio": 0.25
+  },
+  {
+   "a": "typescript",
+   "b": "javascript",
+   "ratio": 0.6
+  },
+  {
+   "a": "python",
+   "b": "pyhton",
+   "ratio": 0.8333333333333334
+  }
+ ]
+}

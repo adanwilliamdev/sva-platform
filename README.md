@@ -1,702 +1,149 @@
-<div align="center">
+# SVA - Sua Vaga Aqui 🚀
 
-# 🚀 SVA Platform
+Plataforma de recrutamento com matching inteligente entre candidatos e vagas.
+Esta é a versão **React + Next.js + TypeScript + Node.js** do projeto (antes FastAPI + React/CRA).
 
-### Plataforma Inteligente de Recrutamento
+## Stack
 
-Uma plataforma Full Stack de recrutamento que conecta **candidatos e recrutadores**, automatizando a análise de compatibilidade entre currículos e vagas por meio de **TF-IDF, similaridade de cosseno e matching de habilidades**.
+| Camada | Antes | Agora |
+|---|---|---|
+| Frontend | React 18 (CRA), React Router, JS | **Next.js 16 (App Router)**, React 19, **TypeScript**, Tailwind 3, Recharts |
+| Backend | Python, FastAPI | **Node.js 20+**, **Express 5**, **TypeScript** |
+| Banco | SQLAlchemy (SQLite / PostgreSQL) | **Kysely** (SQLite / PostgreSQL) |
+| Validação | Pydantic | **Zod** |
+| Auth | JWT + passlib | JWT (`jsonwebtoken`) + `bcryptjs` |
+| Tempo real | python-socketio | **Socket.IO** (agora autenticado) |
+| Matching | scikit-learn (TF-IDF) + difflib | TF-IDF e SequenceMatcher portados para TS (mesmos resultados) |
+| Testes | pytest | **Vitest + Supertest** (75 testes) |
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-blue?style=for-the-badge&logo=python" alt="Python 3.12"/>
-  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi" alt="FastAPI"/>
-  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react" alt="React 19"/>
-  <img src="https://img.shields.io/badge/TailwindCSS-38BDF8?style=for-the-badge&logo=tailwindcss" alt="Tailwind CSS"/>
-  <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite" alt="SQLite"/>
-  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker" alt="Docker"/>
-</p>
+## Estrutura
 
-<p align="center">
-  <a href="#-sobre-o-projeto">Sobre</a> •
-  <a href="#-funcionalidades">Funcionalidades</a> •
-  <a href="#-screenshots">Screenshots</a> •
-  <a href="#-arquitetura">Arquitetura</a> •
-  <a href="#-tecnologias">Tecnologias</a> •
-  <a href="#-execução">Execução</a>
-</p>
-
-</div>
-
----
-
-## 📌 Sobre o Projeto
-
-O **SVA Platform** é uma plataforma inteligente de recrutamento e seleção desenvolvida com **FastAPI** no backend e **React** no frontend.
-
-O sistema permite que candidatos cadastrem seus currículos e se candidatem a vagas, enquanto recrutadores podem criar oportunidades, analisar candidatos e acompanhar processos seletivos.
-
-O principal diferencial é o **matching automático**, que analisa o conteúdo de currículos e vagas para calcular um **score de compatibilidade** e gerar um ranking dos candidatos mais relevantes.
-
-### 🎯 Objetivos
-
-* Automatizar parte do processo de triagem de candidatos
-* Reduzir o tempo necessário para análise de currículos
-* Identificar candidatos com maior aderência às vagas
-* Centralizar vagas, candidaturas e processos seletivos
-* Facilitar a comunicação entre candidatos e recrutadores
-* Disponibilizar métricas e indicadores para acompanhamento do recrutamento
-
-### 🖥️ Execução local
-
-O projeto foi desenvolvido para funcionar **100% localmente**, utilizando SQLite por padrão e sem necessidade de serviços externos.
-
-Também existe suporte opcional para **PostgreSQL**.
-
----
-
-# 📸 Screenshots
-
-## 🏠 Tela Inicial
-
-<p align="center">
-  <img src="frontend/public/inicio.png" alt="Tela Inicial do SVA Platform" width="900"/>
-</p>
-
----
-
-## 👨‍💼 Dashboard do Candidato
-
-<p align="center">
-  <img src="frontend/public/dashboard%20-%20candidato.png" alt="Dashboard do Candidato" width="900"/>
-</p>
-
----
-
-## 👔 Dashboard do Recrutador
-
-<p align="center">
-  <img src="frontend/public/dashboard%20-%20recrutador.png" alt="Dashboard do Recrutador" width="900"/>
-</p>
-
----
-
-## 📋 Vagas e Candidatos
-
-<p align="center">
-  <img src="frontend/public/vagas%20-%20candidatos.png" alt="Vagas e Candidatos" width="900"/>
-</p>
-
----
-
-# 🔑 Credenciais de Demonstração
-
-O banco é populado automaticamente na primeira inicialização quando o seed está habilitado.
-
-| Perfil          | Usuário      | Senha    |
-| --------------- | ------------ | -------- |
-| 👔 Recrutador   | `recrutador` | `123456` |
-| 👨‍💼 Candidato | `adan`       | `123456` |
-
-> Essas credenciais são destinadas exclusivamente ao ambiente de demonstração/local.
-
----
-
-# ✨ Funcionalidades
-
-## 👔 Área do Recrutador
-
-* 📊 Dashboard com métricas e indicadores
-* 📝 Criação, edição e exclusão de vagas
-* 👥 Visualização de candidatos
-* 🏆 Ranking de candidatos por compatibilidade
-* 📄 Visualização de currículos PDF e DOCX
-* 📋 Gerenciamento de candidaturas
-* 💬 Chat em tempo real
-* 📅 Agendamento de entrevistas
-* 📧 Notificações por e-mail
-* 📈 Analytics do processo seletivo
-
----
-
-## 👨‍💼 Área do Candidato
-
-* 👤 Perfil do candidato
-* 📄 Upload e gerenciamento de currículo
-* 🔎 Busca e visualização de vagas
-* 📝 Candidatura simplificada
-* 📊 Score de compatibilidade
-* 📋 Histórico de candidaturas
-* 🔄 Acompanhamento do status das candidaturas
-* 📅 Visualização de entrevistas
-* 💬 Comunicação com recrutadores
-
----
-
-# 🤖 Matching Inteligente
-
-O sistema possui um mecanismo de análise automática para estimar a compatibilidade entre um candidato e uma vaga.
-
-### 🔎 Extração de informações
-
-O sistema analisa o conteúdo textual de:
-
-* Currículos
-* Descrições de vagas
-* Habilidades
-* Tecnologias
-* Experiências profissionais
-* Termos relevantes
-
-Também são utilizadas **stopwords em português** para reduzir o impacto de palavras que não agregam valor à análise.
-
-### 🧠 TF-IDF
-
-A similaridade textual utiliza **TF-IDF (Term Frequency-Inverse Document Frequency)** para identificar termos relevantes em cada documento.
-
-Isso permite que palavras mais específicas tenham maior peso na comparação.
-
-### 📐 Similaridade de Cosseno
-
-Após a vetorização dos textos, o sistema calcula a **similaridade de cosseno** para estimar a proximidade entre o currículo e a descrição da vaga.
-
-### 🔧 Matching de habilidades
-
-Também existe matching difuso para reconhecer variações de tecnologias e habilidades.
-
-Exemplo:
-
-```text
-Spring
-Spring Boot
-Spring Framework
 ```
-
-Podem ser identificados como tecnologias relacionadas durante a análise.
-
-### 🏆 Ranking
-
-Os candidatos são classificados de acordo com o nível de compatibilidade encontrado para cada vaga.
-
----
-
-# 📅 Entrevistas
-
-O módulo de entrevistas permite que o recrutador gerencie as próximas etapas do processo seletivo.
-
-### Recrutador
-
-Pode:
-
-* Agendar entrevistas
-* Definir data e horário
-* Informar local
-* Adicionar link de videoconferência
-* Adicionar observações
-* Alterar o status da candidatura
-
-### Candidato
-
-Pode:
-
-* Visualizar entrevistas agendadas
-* Consultar data e horário
-* Acessar informações da entrevista
-* Acompanhar o processo seletivo
-
-O sistema também possui **notificações automáticas por e-mail** para eventos relevantes do processo.
-
----
-
-# 📊 Analytics
-
-O dashboard do recrutador possui métricas consolidadas calculadas diretamente no backend.
-
-Entre os indicadores disponíveis:
-
-* Total de vagas
-* Total de candidaturas
-* Taxa de aprovação
-* Score médio de compatibilidade
-* Distribuição de candidaturas por status
-* Tendência dos últimos 7 dias
-* Ranking de vagas
-* Melhores candidatos
-
-Essas informações são disponibilizadas através de uma chamada consolidada da API, reduzindo requisições desnecessárias do frontend.
-
----
-
-# 💬 Chat em Tempo Real
-
-A plataforma possui comunicação em tempo real entre candidatos e recrutadores utilizando **Socket.IO**.
-
-```text
-Candidato
-    │
-    │ WebSocket
-    ▼
-FastAPI + Socket.IO
-    │
-    │ WebSocket
-    ▼
-Recrutador
-```
-
-O sistema permite comunicação diretamente dentro da plataforma sem necessidade de utilizar serviços externos de mensagens.
-
----
-
-# 🏗️ Arquitetura
-
-```text
-                    ┌─────────────────────────┐
-                    │       React 19          │
-                    │       Frontend          │
-                    │                         │
-                    │ Tailwind • Axios        │
-                    │ Recharts • Socket.IO    │
-                    └────────────┬────────────┘
-                                 │
-                         REST API / WebSocket
-                                 │
-                                 ▼
-                    ┌─────────────────────────┐
-                    │        FastAPI          │
-                    │        Backend          │
-                    │                         │
-                    │ JWT • Socket.IO         │
-                    │ Business Logic          │
-                    │ Analytics               │
-                    └────────────┬────────────┘
-                                 │
-                                 ▼
-                    ┌─────────────────────────┐
-                    │       SQLAlchemy        │
-                    │          ORM            │
-                    └────────────┬────────────┘
-                                 │
-                    ┌────────────┴────────────┐
-                    │                         │
-                    ▼                         ▼
-             ┌─────────────┐          ┌─────────────┐
-             │   SQLite    │          │ PostgreSQL  │
-             │   Default   │          │  Opcional   │
-             └─────────────┘          └─────────────┘
-```
-
----
-
-# 🛠️ Tecnologias
-
-## Backend
-
-| Tecnologia        | Utilização                  |
-| ----------------- | --------------------------- |
-| Python 3.12       | Linguagem principal         |
-| FastAPI           | Framework da API            |
-| SQLAlchemy        | ORM                         |
-| SQLite            | Banco padrão                |
-| PostgreSQL        | Banco opcional              |
-| Pydantic Settings | Configuração                |
-| python-jose       | JWT                         |
-| passlib           | Hash de senhas              |
-| Socket.IO         | Comunicação em tempo real   |
-| scikit-learn      | Machine Learning / Matching |
-| slowapi           | Rate limiting               |
-| pytest            | Testes automatizados        |
-| httpx             | Testes HTTP                 |
-
----
-
-## Frontend
-
-| Tecnologia       | Utilização          |
-| ---------------- | ------------------- |
-| React 19         | Interface           |
-| Tailwind CSS     | Estilização         |
-| Axios            | Comunicação com API |
-| Recharts         | Gráficos            |
-| Socket.IO Client | Chat em tempo real  |
-| Lucide React     | Ícones              |
-
----
-
-## Infraestrutura
-
-| Tecnologia     | Utilização            |
-| -------------- | --------------------- |
-| Docker         | Containerização       |
-| Docker Compose | Orquestração local    |
-| GitHub Actions | CI/CD                 |
-| SQLite         | Persistência local    |
-| PostgreSQL     | Persistência opcional |
-
----
-
-# 📂 Estrutura do Projeto
-
-```text
-SVA-Platform/
-│
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   └── main.py
-│   │
-│   ├── tests/
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── frontend/
-│   ├── public/
-│   │   ├── inicio.png
-│   │   ├── dashboard - candidato.png
-│   │   ├── dashboard - recrutador.png
-│   │   └── vagas - candidatos.png
-│   │
+sva-platform/
+├── backend/            API Node.js/Express
 │   ├── src/
-│   ├── package.json
-│   └── ...
-│
-├── docker-compose.yml
-├── LICENSE
-└── README.md
+│   │   ├── routes/         auth, jobs, resumes, applications, chat, interviews, analytics
+│   │   ├── services/       aiMatcher (TF-IDF + fuzzy), fileProcessor (PDF/DOCX), notifications
+│   │   ├── middleware/     auth (JWT), rateLimit, error
+│   │   ├── db.ts           tipos das tabelas + criação do schema (SQLite/Postgres)
+│   │   ├── socket.ts       chat em tempo real
+│   │   └── seed.ts         dados de demonstração
+│   └── tests/
+├── frontend/           Next.js (App Router)
+│   └── src/
+│       ├── app/            páginas (/, /login, /register, /dashboard, /jobs, /post-job, /resume, /applications)
+│       ├── components/     Navbar, PrivateRoute, ChatWidget, dashboards
+│       ├── context/        AuthContext
+│       ├── services/       clientes da API tipados (axios + socket.io)
+│       └── types/          tipos compartilhados do contrato da API
+└── docker-compose.yml
 ```
 
----
+## Como rodar (desenvolvimento)
 
-# 🚀 Execução
-
-## 📋 Pré-requisitos
-
-### Opção Docker
-
-* Docker Desktop
-
-### Execução manual
-
-* Python 3.12+
-* Node.js 20+
-* npm
-
----
-
-# 🐳 Docker Compose
-
-A forma recomendada de executar o projeto é utilizando Docker Compose.
+Requisitos: **Node.js 20.12+** (recomendado 22).
 
 ```bash
+# 1) dependências
+npm run install:all
+npm install                      # (raiz: só o "concurrently")
+
+# 2) variáveis de ambiente
+cp backend/.env.example backend/.env       # ajuste SECRET_KEY
+cp frontend/.env.example frontend/.env.local
+
+# 3) sobe API (:8000) e frontend (:3000) juntos
+npm run dev
+```
+
+Abra http://localhost:3000. Com `RUN_SEED=true` (padrão do `.env.example`) o banco é populado na primeira execução:
+
+- 👔 Recrutador: `recrutador` / `123456`
+- 👨‍💼 Candidato: `adan` / `123456`
+
+Sem `DATABASE_URL`, a API usa **SQLite** em `backend/data/sva.db` (zero configuração). Para PostgreSQL basta definir
+`DATABASE_URL=postgresql://user:senha@host:5432/db`; as tabelas são criadas automaticamente na inicialização.
+
+### Produção
+
+```bash
+npm run build
+npm --prefix backend start     # node dist/server.js
+npm --prefix frontend start
+```
+
+Ou com Docker (API + frontend + PostgreSQL):
+
+```bash
+echo "SECRET_KEY=$(openssl rand -hex 32)" > .env
 docker compose up --build
 ```
 
-Após a inicialização:
+> `NEXT_PUBLIC_API_URL` é embutida no bundle do frontend **em tempo de build**. Em produção, ajuste também
+> `ALLOWED_ORIGINS` no backend para a URL pública do frontend. Com a API atrás de proxy/load balancer, use `TRUST_PROXY=1`.
 
-| Serviço  | URL                        |
-| -------- | -------------------------- |
-| Frontend | http://localhost:3000      |
-| Backend  | http://localhost:8000      |
-| Swagger  | http://localhost:8000/docs |
+## Variáveis de ambiente
 
-Para parar os containers:
+**Backend** (`backend/.env`, veja `.env.example`): `PORT`, `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `ALLOWED_ORIGINS`,
+`DATABASE_URL`, `RUN_SEED`, `UPLOAD_DIR`, `MAX_UPLOAD_SIZE_MB`, `ALLOWED_RESUME_EXTENSIONS`, `RATE_LIMIT_LOGIN`,
+`RATE_LIMIT_DEFAULT`, `TRUST_PROXY`, `NOTIFICATIONS_ENABLED`, `NOTIFICATION_TIMEZONE`, `SMTP_*`.
 
-```bash
-docker compose down
-```
+Em `NODE_ENV=production` a API **não sobe** com a `SECRET_KEY` padrão.
 
-### 💡 Desenvolvimento
+**Frontend** (`frontend/.env.local`): `NEXT_PUBLIC_API_URL` (padrão `http://localhost:8000`).
 
-Como o código é copiado para dentro da imagem Docker, alterações no código exigem um novo build:
+## API
 
-```bash
-docker compose up --build
-```
+O contrato JSON (snake_case, erros em `{ "detail": "..." }`) foi mantido, então clientes existentes continuam funcionando.
 
-Para desenvolvimento com hot-reload, utilize a execução manual.
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/auth/register` · `/auth/login` | cadastro / login (aceita JSON, form-urlencoded e multipart) |
+| GET | `/auth/me` | usuário logado |
+| GET | `/jobs/` | vagas ativas (público; `skip`, `limit`, `active_only`) |
+| POST · GET | `/jobs/` · `/jobs/recruiter` · `/jobs/:id` | criar / minhas vagas / detalhe |
+| PUT | `/jobs/:id?is_active=0\|1` | encerrar / reabrir vaga |
+| POST · GET · DELETE | `/resumes/` · `/resumes/:id` | currículos (multipart, PDF/DOCX) |
+| POST | `/applications/` | candidatar-se (calcula o score de compatibilidade) |
+| GET | `/applications/my` · `/applications/job/:id` | do candidato / da vaga (recrutador) |
+| PUT | `/applications/:id/status?status=` | `pending`, `reviewed`, `accepted`, `rejected` |
+| POST · GET | `/chat/conversations/:jobId/start` · `/chat/conversations` | iniciar / listar |
+| GET · POST | `/chat/conversations/:id/messages` | histórico / enviar |
+| POST · GET · PUT · DELETE | `/interviews/` · `/interviews/my` · `/interviews/:id` | entrevistas |
+| GET | `/analytics/recruiter` | métricas do dashboard do recrutador |
+| GET | `/health` | healthcheck |
 
----
+Socket.IO (mesmo servidor, `path: /socket.io/`): conectar com `auth: { token }`; eventos `join_room`, `send_message`, `new_message`.
 
-# 🐍 Backend
-
-Entre na pasta:
-
-```bash
-cd backend
-```
-
-Crie o ambiente virtual:
-
-```bash
-python -m venv venv
-```
-
-### Windows
+## Testes
 
 ```bash
-venv\Scripts\activate
+npm test                                   # SQLite em memória
+TEST_DATABASE_URL=postgresql://... npm --prefix backend run test:pg   # contra um Postgres descartável
 ```
 
-### Linux / macOS
-
-```bash
-source venv/bin/activate
-```
-
-Instale as dependências:
-
-```bash
-pip install -r requirements.txt
-```
-
-Copie o arquivo de configuração:
-
-```bash
-cp .env.example .env
-```
-
-No Windows, caso `cp` não esteja disponível, copie manualmente `.env.example` para `.env`.
-
-Execute a API:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Backend:
-
-```text
-http://localhost:8000
-```
-
-Documentação Swagger:
-
-```text
-http://localhost:8000/docs
-```
-
----
-
-# ⚛️ Frontend
-
-Em outro terminal:
-
-```bash
-cd frontend
-```
-
-Instale as dependências:
-
-```bash
-npm install
-```
-
-Execute:
-
-```bash
-npm start
-```
-
-Frontend:
-
-```text
-http://localhost:3000
-```
-
-O frontend já está configurado para utilizar o backend local em:
-
-```text
-http://localhost:8000
-```
-
----
-
-# 🧪 Testes
-
-Para executar os testes do backend:
-
-```bash
-cd backend
-pytest -v
-```
-
-O projeto utiliza:
-
-* pytest
-* httpx
-* Testes automatizados de endpoints e funcionalidades da API
-
----
-
-# 🐘 PostgreSQL
-
-O projeto utiliza **SQLite por padrão**, eliminando a necessidade de configurar um banco externo.
-
-Para utilizar PostgreSQL através do Docker Compose:
-
-```bash
-docker compose --profile postgres up --build
-```
-
-Ou configure manualmente no `.env`:
-
-```env
-DATABASE_URL=postgresql+psycopg2://sva_user:sva_password@localhost:5432/sva_db
-```
-
----
-
-# 🔐 Configuração
-
-O projeto utiliza variáveis de ambiente para configurações sensíveis.
-
-Exemplo:
-
-```env
-SECRET_KEY=your-secret-key
-DATABASE_URL=sqlite:///./sva.db
-ALLOWED_ORIGINS=http://localhost:3000
-RUN_SEED=true
-```
-
-> Em ambientes reais, utilize uma `SECRET_KEY` forte e nunca versionada no repositório.
-
----
-
-# 🐛 Problemas Comuns
-
-| Problema                                  | Possível causa              | Solução                                   |
-| ----------------------------------------- | --------------------------- | ----------------------------------------- |
-| `ModuleNotFoundError: pydantic_settings`  | Dependência ausente         | `pip install pydantic-settings==2.7.0`    |
-| `password cannot be longer than 72 bytes` | Incompatibilidade do bcrypt | `pip install bcrypt==4.0.1`               |
-| Erro de CORS                              | Origem não autorizada       | Verifique `ALLOWED_ORIGINS`               |
-| Chat não atualiza                         | Socket.IO não configurado   | Verifique o backend e o `app/main.py`     |
-| Frontend não conecta à API                | Backend não iniciado        | Execute o Uvicorn na porta 8000           |
-| Imagens não aparecem no README            | Arquivos não estão no Git   | Verifique `frontend/public` e faça commit |
-
----
-
-# 🔄 CI/CD
-
-O projeto utiliza **GitHub Actions** para automatizar verificações durante o desenvolvimento.
-
-O pipeline executa tarefas como:
-
-```text
-Push / Pull Request
-        │
-        ▼
-GitHub Actions
-        │
-        ├── Testes Backend
-        │
-        └── Build Frontend
-```
-
-Isso permite identificar problemas automaticamente antes de integrar alterações ao projeto principal.
-
----
-
-# 🗺️ Roadmap
-
-### Concluído
-
-* [x] Autenticação JWT
-* [x] Seed automático do banco
-* [x] CRUD de vagas
-* [x] Sistema de candidaturas
-* [x] Upload de currículos
-* [x] Matching automático
-* [x] TF-IDF
-* [x] Similaridade de cosseno
-* [x] Matching difuso de habilidades
-* [x] Ranking de candidatos
-* [x] Chat em tempo real
-* [x] Agendamento de entrevistas
-* [x] Notificações por e-mail
-* [x] Dashboard de analytics
-* [x] Testes automatizados
-* [x] GitHub Actions
-* [x] Suporte a PostgreSQL
-
-### Futuro
-
-* [ ] Integração com LinkedIn
-* [ ] Aplicativo mobile com React Native
-* [ ] Melhorias no algoritmo de matching
-* [ ] Mais filtros avançados de candidatos
-* [ ] Relatórios personalizados
-* [ ] Integração com serviços externos de videoconferência
-
----
-
-# 🔒 Segurança
-
-O projeto possui mecanismos básicos de segurança para uma aplicação Full Stack:
-
-* Autenticação baseada em JWT
-* Senhas armazenadas com hash
-* Controle de acesso por perfil
-* CORS configurável
-* Rate limiting
-* Variáveis sensíveis através de `.env`
-* Validação de dados utilizando Pydantic
-
----
-
-# 📈 Diferenciais Técnicos
-
-O SVA Platform foi desenvolvido buscando aplicar conceitos utilizados em aplicações modernas de software:
-
-* Arquitetura desacoplada
-* API REST
-* Autenticação JWT
-* WebSocket
-* Machine Learning aplicado à análise textual
-* ORM
-* Persistência relacional
-* Testes automatizados
-* Docker
-* CI/CD
-* Analytics
-* Comunicação em tempo real
-* Upload e processamento de documentos
-
-O projeto combina **engenharia de software + análise de dados + desenvolvimento Full Stack** em uma aplicação prática.
-
----
-
-# 👨‍💻 Autor
-
-## Adan William
-
-**Analista de TI | NOC | Desenvolvedor Full Stack**
-
-Experiência em tecnologia, infraestrutura, redes e desenvolvimento de aplicações Full Stack, com foco atual em desenvolvimento de software e backend.
-
-### 🔗 Links
-
-* GitHub: https://github.com/adanwilliamdev
-
----
-
-# 📄 Licença
-
-Este projeto está distribuído sob a licença **MIT**.
-
-Consulte o arquivo [`LICENSE`](LICENSE) para mais informações.
-
----
-
-<div align="center">
-
-## ⭐ Gostou do projeto?
-
-Se o **SVA Platform** foi útil ou interessante, considere deixar uma ⭐ no repositório.
-
-<br>
-
-**Desenvolvido com ❤️ por Adan William**
-
-</div>
+Inclui testes de **paridade com o Python**: 10 cenários de score e 14 pares de matching difuso cujos valores esperados foram
+gerados pelo código original (scikit-learn 1.8 / difflib), e um teste de login com hash bcrypt gerado pelo passlib.
+
+## O que mudou em relação à versão Python
+
+Correções de segurança/bugs encontrados durante a conversão (o contrato da API foi preservado; itens marcados com ➕ são adições compatíveis):
+
+- **Chat (Socket.IO) agora exige JWT.** Antes o cliente informava o próprio `sender_id`/`user_id`, permitindo se passar por outro usuário e entrar em qualquer conversa. Agora o remetente vem do token e só participantes entram na sala.
+- **Currículos:** um recrutador só lê o currículo de quem se candidatou a uma vaga dele (o comentário do código original dizia isso, mas não era verificado). O candidato só pode se candidatar com o **próprio** currículo. Currículo vinculado a candidaturas não pode ser excluído (409).
+- **Validação:** `user_type` restrito a `candidate`/`recruiter`, status de candidatura validado, senha com 6–72 caracteres, candidatura duplicada impedida também por índice único no banco. Vaga encerrada não recebe candidaturas.
+- **Rate limit:** o limite padrão (`RATE_LIMIT_DEFAULT`) agora é de fato aplicado (antes só o login era limitado).
+- **Chat:** ➕ `POST /chat/conversations/:jobId/start` aceita `{ "candidate_id" }` (antes iniciava sempre com o 1º candidato). O widget recebe mensagens em tempo real (o Socket.IO existia no backend mas o frontend usava só polling).
+- **Datas** agora saem em ISO-8601 UTC com `Z` (antes sem fuso, o que gerava horários errados no navegador). Notificações de entrevista usam `NOTIFICATION_TIMEZONE`.
+- ➕ `GET /applications/my` já devolve `job_title`, `job_company`, `job_location` (elimina N+1 no frontend); resumes devolvem `file_name`.
+- Frontend: token expirado limpa a sessão; `alert()` viraram toasts; a URL da API não está mais fixa (`localhost:8000`) em `fetch` solto.
+- Seed usa transação e o matching textual não é mais contaminado pela palavra "None" quando o campo é nulo.
+
+## Limitações / pontos de atenção
+
+- **Sem `/docs` (Swagger).** O FastAPI gerava a documentação automaticamente; aqui a referência é a tabela acima.
+- **Banco existente:** o schema é o mesmo (tabelas e colunas), mas datas antigas do SQLAlchemy (sem fuso) e o formato do SQLite exigem uma migração de dados se você quiser reaproveitar um `sva.db` real. As senhas (bcrypt) continuam válidas. Sem dados a migrar, basta subir com banco novo.
+- O token JWT fica em `localStorage` (como no original). Para endurecer, o próximo passo natural é cookie `httpOnly` + middleware do Next.
+- Rate limit em memória (um processo). Com várias instâncias, use um store compartilhado (ex.: Redis).
+- Uploads ficam no disco local (`UPLOAD_DIR`); em hospedagem sem disco persistente, use volume ou storage de objetos.
+- Os arquivos Docker foram escritos e o build standalone do Next foi validado, mas a imagem em si não foi construída no ambiente da conversão.
