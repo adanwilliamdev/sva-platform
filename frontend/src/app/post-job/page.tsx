@@ -1,160 +1,128 @@
 'use client';
 
-import { Briefcase, Building2, DollarSign, FileText, List, MapPin, Send, Tag, X } from 'lucide-react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Briefcase, Building2, DollarSign, FileText, List, Loader2, MapPin, Send, Tag, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { toast } from 'react-toastify';
-import PrivateRoute from '@/components/common/PrivateRoute';
-import { getErrorMessage } from '@/lib/errors';
-import { jobsAPI } from '@/services/jobs';
+import { useForm } from 'react-hook-form';
 
-const inputClass = 'w-full pl-10 pr-4 py-3 border border-slate-200 rounded-sm focus:ring-2 focus:ring-blue-500';
-const iconClass = 'absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400';
-const labelClass = 'block text-sm font-medium text-slate-700 mb-2';
+import { useCreateJob } from '@/api/jobs';
+import { AuthGuard } from '@/components/common/auth-guard';
+import { FormField } from '@/components/common/form-field';
+import { IconInput } from '@/components/common/icon-input';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
+import { linesToJsonList, toJsonList } from '@/lib/format';
+import { jobSchema, type JobValues } from '@/lib/schemas';
 
 function PostJobForm() {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    title: '',
-    company: '',
-    location: '',
-    salary_range: '',
-    description: '',
-    requirements: '',
-    skills_required: '',
+  const createJob = useCreateJob();
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<JobValues>({
+    resolver: zodResolver(jobSchema),
+    defaultValues: { title: '', company: '', location: '', salary_range: '', description: '', requirements: '', skills_required: '' },
   });
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    const skills = formData.skills_required.split(',').map((s) => s.trim()).filter(Boolean);
-    const requirements = formData.requirements.split('\n').filter((req) => req.trim());
-
-    try {
-      await jobsAPI.create({
-        ...formData,
-        skills_required: JSON.stringify(skills),
-        requirements: JSON.stringify(requirements),
-      });
-      toast.success('Vaga publicada com sucesso! 🎉');
-      router.push('/dashboard');
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Erro ao publicar vaga'));
-    } finally {
-      setLoading(false);
-    }
+  const onSubmit = (values: JobValues) => {
+    createJob.mutate(
+      {
+        title: values.title,
+        company: values.company,
+        description: values.description,
+        location: values.location.trim() || undefined,
+        salary_range: values.salary_range.trim() || undefined,
+        // A API guarda listas como JSON em texto: requisitos (um por linha) e habilidades (CSV).
+        requirements: linesToJsonList(values.requirements),
+        skills_required: toJsonList(values.skills_required),
+      },
+      { onSuccess: () => router.push('/dashboard') },
+    );
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <div className="card">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 gradient-bg rounded flex items-center justify-center">
-            <Briefcase className="w-6 h-6 text-[#0B0A0E]" />
+    <div className="mx-auto max-w-4xl px-4 py-8">
+      <Card className="gap-6">
+        <div className="flex items-center gap-3">
+          <div className="flex size-12 items-center justify-center rounded-sm bg-brand">
+            <Briefcase className="size-6 text-primary-foreground" aria-hidden />
           </div>
           <div>
-            <h1 className="font-display text-3xl font-normal text-slate-900">Publicar Nova Vaga</h1>
-            <p className="text-slate-500 text-sm">Preencha os dados para criar uma nova oportunidade</p>
+            <h1 className="font-display text-3xl font-normal">Publicar Nova Vaga</h1>
+            <p className="text-sm text-muted-foreground">Preencha os dados para criar uma nova oportunidade</p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid md:grid-cols-2 gap-6">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
+          <div className="grid gap-6 md:grid-cols-2">
             <div className="md:col-span-2">
-              <label className={labelClass}>Título da Vaga *</label>
-              <div className="relative">
-                <Briefcase className={iconClass} />
-                <input type="text" name="title" required className={inputClass} placeholder="Ex: Desenvolvedor Full Stack" value={formData.title} onChange={handleChange} />
-              </div>
+              <FormField label="Título da Vaga *" htmlFor="title" error={errors.title?.message}>
+                <IconInput id="title" icon={Briefcase} placeholder="Ex: Desenvolvedor Full Stack" aria-invalid={!!errors.title} {...register('title')} />
+              </FormField>
             </div>
 
             <div className="md:col-span-2">
-              <label className={labelClass}>Empresa *</label>
-              <div className="relative">
-                <Building2 className={iconClass} />
-                <input type="text" name="company" required className={inputClass} placeholder="Nome da empresa" value={formData.company} onChange={handleChange} />
-              </div>
+              <FormField label="Empresa *" htmlFor="company" error={errors.company?.message}>
+                <IconInput id="company" icon={Building2} placeholder="Nome da empresa" aria-invalid={!!errors.company} {...register('company')} />
+              </FormField>
             </div>
 
-            <div>
-              <label className={labelClass}>Localização</label>
-              <div className="relative">
-                <MapPin className={iconClass} />
-                <input type="text" name="location" className={inputClass} placeholder="São Paulo, SP ou Remoto" value={formData.location} onChange={handleChange} />
-              </div>
-            </div>
+            <FormField label="Localização" htmlFor="location">
+              <IconInput id="location" icon={MapPin} placeholder="São Paulo, SP ou Remoto" {...register('location')} />
+            </FormField>
 
-            <div>
-              <label className={labelClass}>Faixa Salarial</label>
-              <div className="relative">
-                <DollarSign className={iconClass} />
-                <input type="text" name="salary_range" className={inputClass} placeholder="R$ 5.000 - R$ 8.000" value={formData.salary_range} onChange={handleChange} />
-              </div>
+            <FormField label="Faixa Salarial" htmlFor="salary_range">
+              <IconInput id="salary_range" icon={DollarSign} placeholder="R$ 5.000 - R$ 8.000" {...register('salary_range')} />
+            </FormField>
+
+            <div className="md:col-span-2">
+              <FormField label="Descrição da Vaga *" htmlFor="description" error={errors.description?.message}>
+                <div className="relative">
+                  <FileText className="pointer-events-none absolute top-3 left-3 size-4 text-subtle" aria-hidden />
+                  <Textarea id="description" rows={5} className="pl-10" placeholder="Descreva as responsabilidades, atividades e benefícios..." aria-invalid={!!errors.description} {...register('description')} />
+                </div>
+              </FormField>
             </div>
 
             <div className="md:col-span-2">
-              <label className={labelClass}>Descrição da Vaga *</label>
-              <div className="relative">
-                <FileText className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
-                <textarea name="description" required rows={5} className={inputClass} placeholder="Descreva as responsabilidades, atividades e benefícios..." value={formData.description} onChange={handleChange} />
-              </div>
+              <FormField label="Requisitos (um por linha)" htmlFor="requirements">
+                <div className="relative">
+                  <List className="pointer-events-none absolute top-3 left-3 size-4 text-subtle" aria-hidden />
+                  <Textarea id="requirements" rows={4} className="pl-10" placeholder={'Experiência com Python\nConhecimento em React\nInglês avançado'} {...register('requirements')} />
+                </div>
+              </FormField>
             </div>
 
             <div className="md:col-span-2">
-              <label className={labelClass}>Requisitos (um por linha)</label>
-              <div className="relative">
-                <List className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
-                <textarea name="requirements" rows={4} className={inputClass} placeholder={'Experiência com Python\nConhecimento em React\nInglês avançado'} value={formData.requirements} onChange={handleChange} />
-              </div>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className={labelClass}>Habilidades (separadas por vírgula)</label>
-              <div className="relative">
-                <Tag className={iconClass} />
-                <input type="text" name="skills_required" className={inputClass} placeholder="Python, React, SQL, Docker" value={formData.skills_required} onChange={handleChange} />
-              </div>
+              <FormField label="Habilidades (separadas por vírgula)" htmlFor="skills_required" hint="Usadas no cálculo de compatibilidade com os currículos.">
+                <IconInput id="skills_required" icon={Tag} placeholder="Python, React, SQL, Docker" {...register('skills_required')} />
+              </FormField>
             </div>
           </div>
 
-          <div className="flex gap-3 pt-4 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={() => router.push('/dashboard')}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 border-2 border-slate-300 rounded-sm text-slate-700 font-medium hover:bg-slate-50 transition"
-            >
-              <X className="w-4 h-4" /> Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 gradient-bg text-[#0B0A0E] rounded-sm font-semibold hover:shadow-lg transition disabled:opacity-50"
-            >
-              {loading ? (
-                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white" />
-              ) : (
-                <>
-                  <Send className="w-4 h-4" /> Publicar Vaga
-                </>
-              )}
-            </button>
+          <div className="flex gap-3 border-t pt-4">
+            <Button type="button" variant="outline" className="flex-1" onClick={() => router.push('/dashboard')}>
+              <X /> Cancelar
+            </Button>
+            <Button type="submit" className="flex-1" disabled={createJob.isPending}>
+              {createJob.isPending ? <Loader2 className="animate-spin" /> : <Send />}
+              Publicar Vaga
+            </Button>
           </div>
         </form>
-      </div>
+      </Card>
     </div>
   );
 }
 
 export default function PostJobPage() {
   return (
-    <PrivateRoute>
+    <AuthGuard role="recruiter">
       <PostJobForm />
-    </PrivateRoute>
+    </AuthGuard>
   );
 }

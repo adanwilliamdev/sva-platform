@@ -1,165 +1,124 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
-
-body {
-  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-  background: #0B0A0E;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(201,162,39,0.08), transparent),
-    linear-gradient(180deg, #0B0A0E 0%, #0D0B10 100%);
-  background-attachment: fixed;
-  color: #F4EFE6;
-  min-height: 100vh;
-}
-
-h1, h2, h3, .font-display {
-  font-family: 'Fraunces', Georgia, serif;
-  letter-spacing: -0.01em;
-}
-
-/* ===== FORM ELEMENTS ON DARK ===== */
-input, select, textarea {
-  background-color: #16141B !important;
-  color: #F4EFE6 !important;
-  border-color: #2A2732 !important;
-}
-input::placeholder, textarea::placeholder {
-  color: #6B655A !important;
-}
-input:focus, select:focus, textarea:focus {
-  background-color: #1A1820 !important;
-}
-
-/* ===== CARDS ===== */
-.card {
-  background: #16141B;
-  border-radius: 4px;
-  border: 1px solid #26232C;
-  padding: 24px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-}
-.card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #C9A227, #B5533C);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-.card:hover::before {
-  opacity: 1;
-}
-.card:hover {
-  transform: translateY(-3px);
-  border-color: #383440;
-  box-shadow: 0 24px 48px -16px rgba(0,0,0,0.55);
+/*
+ * Tema "editorial gold": cinza quente escuro + dourado antigo + terracota.
+ * Os tokens abaixo seguem a convenção do shadcn/ui (--background, --primary, ...), então todos os
+ * componentes de src/components/ui herdam a identidade visual sem classes de cor hard-coded.
+ * A aplicação é apenas escura, por isso os valores ficam direto em :root.
+ */
+:root {
+  --background: #0b0a0e;
+  --foreground: #f4efe6;
+  --card: #16141b;
+  --card-foreground: #f4efe6;
+  --popover: #16141b;
+  --popover-foreground: #f4efe6;
+  --primary: #c9a227;
+  --primary-foreground: #0b0a0e;
+  --secondary: #1e1b24;
+  --secondary-foreground: #f4efe6;
+  --muted: #1e1b24;
+  --muted-foreground: #8e8879;
+  --subtle: #6b655a;
+  --accent: #241d10;
+  --accent-foreground: #d9b84a;
+  --destructive: #f87171;
+  --border: #26232c;
+  --input: #2a2732;
+  --ring: #c9a227;
+  --terracotta: #b5533c;
+  --success: #4ade80;
+  --warning: #d9b84a;
+  --info: #d9846c;
+  --chart-1: #c9a227;
+  --chart-2: #b5533c;
+  --chart-3: #4ade80;
+  --chart-4: #d9846c;
+  --chart-5: #6b655a;
+  --radius: 0.25rem;
 }
 
-/* ===== STATS CARDS ===== */
-.stat-card {
-  background: #16141B;
-  border-radius: 4px;
-  border: 1px solid #26232C;
-  padding: 24px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-}
-.stat-card:hover {
-  transform: translateY(-3px);
-  border-color: #383440;
-  box-shadow: 0 24px 48px -16px rgba(0,0,0,0.55);
-}
-.stat-card .icon-wrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: 2px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-}
-.stat-card:hover .icon-wrapper {
-  transform: scale(1.08);
-}
-
-/* ===== BUTTONS ===== */
-.btn-primary {
-  background: linear-gradient(135deg, #C9A227, #B5533C);
-  color: #0B0A0E;
-  padding: 12px 28px;
-  border-radius: 2px;
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: 0.01em;
-  border: none;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 4px 20px rgba(201,162,39,0.18);
-}
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 30px rgba(201,162,39,0.3);
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-terracotta: var(--terracotta);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --font-sans: var(--font-manrope), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
 }
 
-.btn-outline {
-  background: transparent;
-  color: #D9B84A;
-  padding: 12px 28px;
-  border-radius: 2px;
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: 0.01em;
-  border: 1px solid #6B5518;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.btn-outline:hover {
-  background: #241D10;
-  border-color: #D9B84A;
-  transform: translateY(-2px);
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(201, 162, 39, 0.08), transparent),
+      linear-gradient(180deg, #0b0a0e 0%, #0d0b10 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--input);
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3a3640;
+  }
 }
 
-/* ===== BADGES ===== */
-.badge {
-  padding: 4px 14px;
-  border-radius: 2px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+/* Gradiente da marca (dourado → terracota), usado em botões, ícones e destaques. */
+@utility bg-brand {
+  background-image: linear-gradient(135deg, #c9a227, #b5533c);
 }
-.badge-success { background: rgba(52,199,120,0.12); color: #4ADE80; border: 1px solid rgba(52,199,120,0.25); }
-.badge-warning { background: rgba(217,184,74,0.12); color: #D9B84A; border: 1px solid rgba(217,184,74,0.25); }
-.badge-danger { background: rgba(239,68,68,0.12); color: #F87171; border: 1px solid rgba(239,68,68,0.25); }
-.badge-info { background: rgba(181,83,60,0.14); color: #D9846C; border: 1px solid rgba(181,83,60,0.3); }
 
-/* ===== GRADIENTS ===== */
-.gradient-text {
-  background: linear-gradient(135deg, #D9B84A, #B5533C);
+@utility text-brand {
+  background-image: linear-gradient(135deg, #d9b84a, #b5533c);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.gradient-bg {
-  background: linear-gradient(135deg, #C9A227, #B5533C);
-}
-
-/* ===== SCROLLBAR ===== */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #2A2732; border-radius: 10px; }
-::-webkit-scrollbar-thumb:hover { background: #3A3640; }

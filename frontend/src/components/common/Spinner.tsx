@@ -1,7 +1,12 @@
-export default function Spinner({ className = 'h-8 w-8' }: { className?: string }) {
+import { Loader2 } from 'lucide-react';
+
+import { cn } from '@/lib/utils';
+
+export function Spinner({ className, label = 'Carregando' }: { className?: string; label?: string }) {
   return (
-    <div className="flex justify-center items-center h-64">
-      <div className={`animate-spin rounded-full border-b-2 border-blue-600 ${className}`} />
+    <div className="flex h-64 items-center justify-center" role="status">
+      <Loader2 className={cn('size-8 animate-spin text-primary', className)} aria-hidden />
+      <span className="sr-only">{label}</span>
     </div>
   );
 }

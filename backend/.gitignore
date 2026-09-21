@@ -1,7 +1,8 @@
-node_modules
-dist
-data
-uploads
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
 .env
-*.db
-.tmp-test-uploads
+uploads

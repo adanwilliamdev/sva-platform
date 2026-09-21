@@ -1,3 +1,5 @@
+/** Contrato da API (JSON em snake_case), espelhando os schemas Pydantic do backend. */
+
 export type UserType = 'candidate' | 'recruiter';
 export type ApplicationStatus = 'pending' | 'reviewed' | 'accepted' | 'rejected';
 export type InterviewStatus = 'scheduled' | 'completed' | 'cancelled';
@@ -26,12 +28,13 @@ export interface Job {
   title: string;
   company: string;
   description: string;
+  /** Lista JSON (`["a","b"]`) ou texto livre. */
   requirements: string | null;
+  /** Lista JSON (`["Python","SQL"]`) ou CSV. */
   skills_required: string | null;
   location: string | null;
   salary_range: string | null;
-  /** 1 = ativa, 0 = encerrada */
-  is_active: number;
+  is_active: boolean;
   created_at: string;
 }
 
@@ -88,9 +91,8 @@ export interface Conversation {
 
 export interface Message {
   id: number;
-  conversation_id?: number;
+  conversation_id: number;
   sender_id: number;
-  sender_name?: string;
   message: string;
   is_read: boolean;
   created_at: string;
@@ -118,6 +120,24 @@ export interface InterviewInput {
   notes?: string | null;
 }
 
+export interface JobSummary {
+  job_id: number;
+  title: string;
+  company: string;
+  is_active: boolean;
+  applications: number;
+  avg_score: number;
+}
+
+export interface TopCandidate {
+  application_id: number;
+  candidate_name: string;
+  job_title: string | null;
+  job_id: number;
+  status: ApplicationStatus;
+  compatibility_score: number;
+}
+
 export interface RecruiterAnalytics {
   total_jobs: number;
   active_jobs: number;
@@ -127,22 +147,6 @@ export interface RecruiterAnalytics {
   status_breakdown: Record<ApplicationStatus, number>;
   applications_trend_7d: Array<{ date: string; count: number }>;
   top_jobs: JobSummary[];
-  top_candidates: Array<{
-    application_id: number;
-    candidate_name: string;
-    job_title: string | null;
-    job_id: number;
-    status: ApplicationStatus;
-    compatibility_score: number;
-  }>;
+  top_candidates: TopCandidate[];
   jobs: JobSummary[];
-}
-
-export interface JobSummary {
-  job_id: number;
-  title: string;
-  company: string;
-  is_active: number;
-  applications: number;
-  avg_score: number;
 }

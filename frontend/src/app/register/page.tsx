@@ -1,129 +1,97 @@
 'use client';
 
-import { Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { Loader2, Lock, Mail, User, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { toast } from 'react-toastify';
-import { useAuth } from '@/context/AuthContext';
-import { getErrorMessage } from '@/lib/errors';
-import type { RegisterData } from '@/types';
+import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
-const inputClass = 'w-full pl-10 pr-4 py-3 border border-slate-200 rounded-sm focus:ring-2 focus:ring-blue-500';
-const iconClass = 'absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400';
+import { FormField } from '@/components/common/form-field';
+import { IconInput, PasswordInput } from '@/components/common/icon-input';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { registerSchema, type RegisterValues } from '@/lib/schemas';
+import { useAuth } from '@/providers/auth-provider';
 
 export default function RegisterPage() {
-  const [formData, setFormData] = useState<RegisterData>({
-    email: '',
-    username: '',
-    full_name: '',
-    password: '',
-    user_type: 'candidate',
-  });
-  const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const { register } = useAuth();
+  const { register: registerUser } = useAuth();
   const router = useRouter();
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<RegisterValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { full_name: '', email: '', username: '', password: '', user_type: 'candidate' },
+  });
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await register(formData);
+  const registerMutation = useMutation({
+    mutationFn: registerUser,
+    onSuccess: () => {
       toast.success('Cadastro realizado com sucesso! 🎉');
       router.push('/login');
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Erro ao cadastrar'));
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    meta: { errorMessage: 'Erro ao cadastrar' },
+  });
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-8 bg-[#0B0A0E]">
-      <div className="max-w-md w-full card p-8">
-        <div className="flex justify-center mb-6">
-          <div className="w-14 h-14 gradient-bg rounded-full flex items-center justify-center shadow-lg">
-            <UserPlus className="w-8 h-8 text-[#0B0A0E]" />
+    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-8">
+      <Card className="w-full max-w-md gap-0 p-8">
+        <div className="mb-6 flex justify-center">
+          <div className="flex size-14 items-center justify-center rounded-full bg-brand shadow-lg">
+            <UserPlus className="size-8 text-primary-foreground" aria-hidden />
           </div>
         </div>
-        <h2 className="font-display text-3xl text-center text-slate-900">Criar conta</h2>
-        <p className="text-center text-slate-500 text-sm mb-6">Comece sua jornada profissional</p>
+        <h1 className="text-center font-display text-3xl">Criar conta</h1>
+        <p className="mb-6 text-center text-sm text-muted-foreground">Comece sua jornada profissional</p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Nome Completo</label>
-            <div className="relative">
-              <User className={iconClass} />
-              <input name="full_name" type="text" required className={inputClass} placeholder="Seu nome completo" value={formData.full_name} onChange={handleChange} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Email</label>
-            <div className="relative">
-              <Mail className={iconClass} />
-              <input name="email" type="email" required className={inputClass} placeholder="seu@email.com" value={formData.email} onChange={handleChange} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Usuário</label>
-            <div className="relative">
-              <User className={iconClass} />
-              <input name="username" type="text" required autoComplete="username" className={inputClass} placeholder="Escolha um usuário" value={formData.username} onChange={handleChange} />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Senha</label>
-            <div className="relative">
-              <Lock className={iconClass} />
-              <input
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={6}
-                autoComplete="new-password"
-                className="w-full pl-10 pr-12 py-3 border border-slate-200 rounded-sm focus:ring-2 focus:ring-blue-500"
-                placeholder="Crie uma senha (mín. 6 caracteres)"
-                value={formData.password}
-                onChange={handleChange}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4 text-slate-400" /> : <Eye className="w-4 h-4 text-slate-400" />}
-              </button>
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Tipo de Conta</label>
-            <select
+        <form onSubmit={handleSubmit((values) => registerMutation.mutate(values))} className="space-y-4" noValidate>
+          <FormField label="Nome Completo" htmlFor="full_name" error={errors.full_name?.message}>
+            <IconInput id="full_name" icon={User} placeholder="Seu nome completo" autoComplete="name" aria-invalid={!!errors.full_name} {...register('full_name')} />
+          </FormField>
+          <FormField label="Email" htmlFor="email" error={errors.email?.message}>
+            <IconInput id="email" icon={Mail} type="email" placeholder="seu@email.com" autoComplete="email" aria-invalid={!!errors.email} {...register('email')} />
+          </FormField>
+          <FormField label="Usuário" htmlFor="username" error={errors.username?.message}>
+            <IconInput id="username" icon={User} placeholder="Escolha um usuário" autoComplete="username" aria-invalid={!!errors.username} {...register('username')} />
+          </FormField>
+          <FormField label="Senha" htmlFor="password" error={errors.password?.message}>
+            <PasswordInput id="password" icon={Lock} placeholder="Crie uma senha (mín. 6 caracteres)" autoComplete="new-password" aria-invalid={!!errors.password} {...register('password')} />
+          </FormField>
+          <FormField label="Tipo de Conta" htmlFor="user_type" error={errors.user_type?.message}>
+            <Controller
+              control={control}
               name="user_type"
-              className="w-full px-4 py-3 border border-slate-200 rounded-sm focus:ring-2 focus:ring-blue-500 bg-[#16141B]"
-              value={formData.user_type}
-              onChange={handleChange}
-            >
-              <option value="candidate">👨‍💼 Candidato</option>
-              <option value="recruiter">🏢 Recrutador</option>
-            </select>
-          </div>
-          <button type="submit" disabled={loading} className="w-full btn-primary justify-center">
-            {loading ? <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white" /> : 'Cadastrar'}
-          </button>
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id="user_type" className="h-11">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="candidate">👨‍💼 Candidato</SelectItem>
+                    <SelectItem value="recruiter">🏢 Recrutador</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </FormField>
+          <Button type="submit" disabled={registerMutation.isPending} className="w-full">
+            {registerMutation.isPending ? <Loader2 className="animate-spin" /> : 'Cadastrar'}
+          </Button>
         </form>
-        <p className="text-center text-sm text-slate-500 mt-4">
+
+        <p className="mt-4 text-center text-sm text-muted-foreground">
           Já tem uma conta?{' '}
-          <Link href="/login" className="text-blue-600 hover:text-blue-700 font-medium">
+          <Link href="/login" className="font-medium text-accent-foreground hover:underline">
             Faça login
           </Link>
         </p>
-      </div>
+      </Card>
     </div>
   );
 }
