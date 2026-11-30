@@ -1,0 +1,82 @@
+# Configuração da API. Todas as variáveis de ambiente mantêm os nomes da versão original (Python),
+# exceto o acesso ao banco, que agora é JDBC: DB_URL / DB_USER / DB_PASSWORD.
+server:
+  port: ${PORT:8000}
+  # Atrás de proxy reverso use FORWARD_HEADERS_STRATEGY=native para o rate limit ver o IP real do cliente.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: sva-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/sva_db}
+    username: ${DB_USER:sva_user}
+    password: ${DB_PASSWORD:sva_password}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none          # o schema é do Flyway
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    # Bancos criados pela versão Python (Alembic) já têm o schema da V1: só registra a baseline.
+    baseline-on-migrate: true
+    baseline-version: 1
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379/0}
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 25MB       # teto técnico; o limite de negócio (MAX_UPLOAD_SIZE_MB) é validado no serviço
+      max-request-size: 30MB
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+
+sva:
+  environment: ${ENVIRONMENT:development}          # development | test | production
+  secret-key: ${SECRET_KEY:troque_por_um_segredo_forte_e_unico}
+  access-token-expire-minutes: ${ACCESS_TOKEN_EXPIRE_MINUTES:30}
+  bcrypt-rounds: ${BCRYPT_ROUNDS:12}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  max-upload-size-mb: ${MAX_UPLOAD_SIZE_MB:5}
+  allowed-resume-extensions: ${ALLOWED_RESUME_EXTENSIONS:.pdf,.docx}
+  rate-limit-login: ${RATE_LIMIT_LOGIN:5/minute}
+  rate-limit-default: ${RATE_LIMIT_DEFAULT:100/minute}
+  notifications-enabled: ${NOTIFICATIONS_ENABLED:true}
+  notification-timezone: ${NOTIFICATION_TIMEZONE:America/Sao_Paulo}
+  smtp:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    user: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:no-reply@sva-platform.local}
+  run-seed: ${RUN_SEED:false}
+
+springdoc:
+  api-docs:
+    path: /openapi.json
+  swagger-ui:
+    path: /docs
+    tags-sorter: alpha
+
+logging:
+  level:
+    root: INFO
+    com.sva: INFO

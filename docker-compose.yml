@@ -1,4 +1,4 @@
-# Stack completa: PostgreSQL + Redis + API (FastAPI) + frontend (Next.js).
+# Stack completa: PostgreSQL + Redis + API (Spring Boot) + frontend (Next.js).
 #   cp .env.example .env && docker compose up --build
 # Frontend: http://localhost:3000   API/Swagger: http://localhost:8000/docs
 
@@ -6,7 +6,9 @@ x-backend-env: &backend-env
   ENVIRONMENT: ${ENVIRONMENT:-development}
   # Com ENVIRONMENT=production a API recusa subir com este valor padrão: defina SECRET_KEY no .env.
   SECRET_KEY: ${SECRET_KEY:-troque_por_um_segredo_forte_e_unico}
-  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sva_user}:${POSTGRES_PASSWORD:-sva_password}@db:5432/${POSTGRES_DB:-sva_db}
+  DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-sva_db}
+  DB_USER: ${POSTGRES_USER:-sva_user}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-sva_password}
   REDIS_URL: redis://redis:6379/0
   ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
   RUN_SEED: ${RUN_SEED:-false}
@@ -43,17 +45,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Job de uso único: aplica as migrações (e o seed, se RUN_SEED=true) antes da API subir.
-  migrate:
-    build: ./backend
-    image: sva-backend
-    command: ["sh", "scripts/prestart.sh"]
-    environment: *backend-env
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: "no"
-
   backend:
     build: ./backend
     image: sva-backend
@@ -63,8 +54,8 @@ services:
     volumes:
       - uploads:/app/uploads
     depends_on:
-      migrate:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
       redis:
         condition: service_healthy
     restart: unless-stopped

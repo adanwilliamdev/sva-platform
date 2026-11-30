@@ -1,8 +1,6 @@
-.venv
-__pycache__
-*.pyc
-.pytest_cache
-.ruff_cache
-.mypy_cache
+target/
+uploads/
 .env
-uploads
+.idea/
+*.iml
+.vscode/

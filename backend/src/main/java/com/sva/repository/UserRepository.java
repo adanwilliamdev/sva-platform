@@ -1,0 +1,12 @@
+package com.sva.repository;
+
+import com.sva.domain.User;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface UserRepository extends JpaRepository<User, Integer> {
+
+    Optional<User> findByUsername(String username);
+
+    boolean existsByEmailOrUsername(String email, String username);
+}

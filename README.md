@@ -39,12 +39,11 @@ O sistema calcula automaticamente um **score de compatibilidade entre candidatos
 ### Backend
 
 <p>
-  <img src="https://img.shields.io/badge/Python%203.12-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/Pydantic%20v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white" />
-  <img src="https://img.shields.io/badge/SQLAlchemy%202-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=white" />
-  <img src="https://img.shields.io/badge/Alembic-2F2F2F?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/PyJWT-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/Java%2021-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" />
+  <img src="https://img.shields.io/badge/Spring%20Boot%203-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" />
+  <img src="https://img.shields.io/badge/Spring%20Data%20JPA-6DB33F?style=for-the-badge&logo=spring&logoColor=white" />
+  <img src="https://img.shields.io/badge/Flyway-CC0200?style=for-the-badge&logo=flyway&logoColor=white" />
+  <img src="https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white" />
   <img src="https://img.shields.io/badge/bcrypt-338?style=for-the-badge" />
 </p>
 
@@ -71,8 +70,8 @@ O sistema calcula automaticamente um **score de compatibilidade entre candidatos
                          ▼
 ┌─────────────────────────────────────────────────────┐
 │                     Backend                         │
-│ Python · FastAPI · Pydantic · SQLAlchemy            │
-│              Alembic · WebSocket                    │
+│ Java 21 · Spring Boot · Spring Data JPA             │
+│              Flyway · WebSocket                     │
 └────────────────────┬────────────────┬───────────────┘
                      │                │
                      ▼                ▼
@@ -208,11 +207,7 @@ Suba a aplicação:
 docker compose up --build
 ```
 
-O serviço de migration executa automaticamente:
-
-```bash
-alembic upgrade head
-```
+As migrações (Flyway) são aplicadas automaticamente quando a API inicia.
 
 ### Acessos
 
@@ -240,9 +235,8 @@ Senha: 123456
 
 ### Requisitos
 
-* Python 3.12+
+* Java 21+ e Maven 3.9+
 * Node.js 22+
-* [uv](https://docs.astral.sh/uv/)
 * Docker
 
 PostgreSQL e Redis são executados via Docker.
@@ -262,19 +256,13 @@ Redis      → 6379
 
 ### Backend
 
-Configure o ambiente:
+Para popular dados de demonstração na primeira vez:
 
 ```bash
-cp backend/.env.example backend/.env
+make seed
 ```
 
-Execute migrations e seed:
-
-```bash
-make migrate seed
-```
-
-Inicie a API:
+Inicie a API (migrações automáticas):
 
 ```bash
 make dev-api
@@ -314,7 +302,7 @@ http://localhost:3000
 make test-api
 ```
 
-O backend possui **130 testes**, utilizando PostgreSQL e Redis reais.
+O backend possui testes unitários (matcher com paridade exata ao scikit-learn/difflib) e de integração com PostgreSQL e Redis reais via Testcontainers.
 
 ### Frontend
 
@@ -332,8 +320,7 @@ make lint
 
 Inclui:
 
-* Ruff
-* Mypy strict
+* Compilação Maven
 * ESLint
 * TypeScript
 
@@ -446,7 +433,7 @@ Em produção, a API recusa inicialização caso `SECRET_KEY` utilize o valor pa
 Arquivo:
 
 ```text
-backend/.env.example
+backend/.env.example (lista de variáveis; a API lê o ambiente do processo)
 ```
 
 Principais variáveis:
@@ -454,8 +441,8 @@ Principais variáveis:
 | Variável             | Padrão                     | Descrição                  |
 | -------------------- | -------------------------- | -------------------------- |
 | `ENVIRONMENT`        | `development`              | Ambiente de execução       |
-| `SECRET_KEY`         | —                          | Chave utilizada pelo JWT   |
-| `DATABASE_URL`       | PostgreSQL local           | Conexão com PostgreSQL     |
+| `SECRET_KEY`         | —                          | Chave do JWT (mín. 32 caracteres) |
+| `DB_URL` / `DB_USER` / `DB_PASSWORD` | PostgreSQL local | Conexão JDBC com PostgreSQL |
 | `REDIS_URL`          | `redis://localhost:6379/0` | Conexão com Redis          |
 | `ALLOWED_ORIGINS`    | `localhost:3000`           | CORS e origem do WebSocket |
 | `RATE_LIMIT_LOGIN`   | `5/minute`                 | Limite de login por IP     |
@@ -468,7 +455,7 @@ Para gerar uma chave segura:
 openssl rand -hex 32
 ```
 
-Atrás de um proxy reverso, configure `FORWARDED_ALLOW_IPS` para que o rate limiting consiga identificar corretamente o IP do cliente.
+Atrás de um proxy reverso, configure `FORWARD_HEADERS_STRATEGY=native` para que o rate limiting consiga identificar corretamente o IP do cliente.
 
 ### Frontend
 
@@ -493,11 +480,7 @@ O PostgreSQL armazena:
 * Entrevistas
 * Métricas
 
-O Alembic gerencia as migrations:
-
-```bash
-alembic upgrade head
-```
+O Flyway gerencia as migrations (`backend/src/main/resources/db/migration`). Bancos criados pela versão Python (Alembic) são reconhecidos automaticamente.
 
 ## ⚡ Redis
 
@@ -544,17 +527,13 @@ Mensagens podem ser recebidas por usuários conectados em qualquer instância da
 ```text
 sva/
 ├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── core/
-│   │   ├── db/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   └── realtime/
-│   │
-│   ├── alembic/
-│   └── tests/
+│   ├── src/main/java/com/sva/
+│   │   ├── web/ security/ service/
+│   │   ├── matcher/ realtime/
+│   │   ├── domain/ repository/ dto/
+│   │   └── config/
+│   ├── src/main/resources/db/migration/
+│   └── src/test/
 │
 ├── frontend/
 │   ├── src/
