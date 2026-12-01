@@ -100,6 +100,16 @@ public final class Store {
                     or coalesce(skills_required, '') ilike ?)
                and (?::text = '' or coalesce(location, '') ilike ?)""";
 
+    // O text block perde a indentação inicial, então o espaço antes do WHERE precisa vir daqui
+    // (sem ele o SQL vira "from jobswhere" e /jobs responde 500).
+    static String searchSql() {
+        return "select * from jobs " + JOB_FILTER + " order by created_at desc, id desc limit ? offset ?";
+    }
+
+    static String countSql() {
+        return "select count(*) from jobs " + JOB_FILTER;
+    }
+
     /** Escapa curingas do LIKE para tratar a busca do usuário como texto literal. */
     public static String likePattern(String s) {
         return "%" + s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
@@ -107,13 +117,13 @@ public final class Store {
 
     public List<Job> searchJobs(String q, String location, int limit, int offset) {
         String pq = likePattern(q);
-        return db.query("select * from jobs" + JOB_FILTER + " order by created_at desc, id desc limit ? offset ?", JOB,
+        return db.query(searchSql(), JOB,
                 q, pq, pq, pq, pq, location, likePattern(location), limit, offset);
     }
 
     public int countJobs(String q, String location) {
         String pq = likePattern(q);
-        return db.queryOne("select count(*) from jobs" + JOB_FILTER, rs -> rs.getInt(1),
+        return db.queryOne(countSql(), rs -> rs.getInt(1),
                 q, pq, pq, pq, pq, location, likePattern(location)).orElse(0);
     }
 
