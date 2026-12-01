@@ -80,6 +80,11 @@ public final class AuthService {
         return jwt.verify(token).flatMap(store::userByUsername).filter(User::active);
     }
 
+    /** Novo token se o atual já passou da metade da validade (o chamador garante que o usuário é válido). */
+    public java.util.Optional<String> renewal(String token) {
+        return jwt.claims(token).filter(jwt::stale).map(c -> jwt.create(c.subject()));
+    }
+
     private String dummyHash() {
         String h = dummyHash;
         if (h == null) {

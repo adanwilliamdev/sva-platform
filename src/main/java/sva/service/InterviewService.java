@@ -22,6 +22,12 @@ public final class InterviewService {
         if (job == null || job.recruiterId() != recruiter.id()) {
             throw ApiException.forbidden("Not authorized for this application");
         }
+        if (when.isBefore(Instant.now().minusSeconds(300))) {
+            throw ApiException.unprocessable("scheduled_at: a data da entrevista deve estar no futuro");
+        }
+        if (Model.REJECTED.equals(application.status()) || Model.PENDING.equals(application.status())) {
+            throw ApiException.conflict("Só é possível agendar entrevista para candidaturas em análise ou aprovadas.");
+        }
         if (location != null && location.length() > 500) {
             throw ApiException.unprocessable("location: no máximo 500 caracteres");
         }

@@ -27,6 +27,12 @@ public final class Request {
     private boolean userLoaded;
     /** Mensagem flash recebida (tipo|texto), já decodificada. */
     public String flash;
+    /** Token CSRF desta sessão de navegador (cookie sva_csrf, repetido como campo _csrf nos formulários). */
+    public String csrf;
+    /** Verdadeiro se o token acabou de ser gerado nesta requisição (ainda não está no cookie do navegador). */
+    public boolean csrfIsNew;
+    /** Conta mensagens não lidas do usuário (para o menu). */
+    public java.util.function.ToLongFunction<User> unreadFn = u -> 0;
 
     public Request(String method, String path, String ip, Supplier<User> userSupplier) {
         this.method = method;
@@ -42,6 +48,21 @@ public final class Request {
             userLoaded = true;
         }
         return user;
+    }
+
+    /** Usuário só se já foi resolvido nesta requisição (não consulta o banco). */
+    public User userIfLoaded() { return userLoaded ? user : null; }
+
+    public long unread() {
+        User u = user();
+        if (u == null) {
+            return 0;
+        }
+        try {
+            return unreadFn.applyAsLong(u);
+        } catch (RuntimeException e) {
+            return 0; // o menu nunca deve derrubar a página
+        }
     }
 
     public User requireUser() {

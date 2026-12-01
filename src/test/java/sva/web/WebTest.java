@@ -71,7 +71,7 @@ class WebTest {
         AuthService auth = new AuthService(store, new Jwt(cfg.secretKey(), 30));
         App app = new App(cfg, store, auth, new JobService(store), new ResumeService(store, new FileProcessor(cfg)),
                 new ApplicationService(store, new Notifier(cfg)), new InterviewService(store, new Notifier(cfg)),
-                new ChatService(store), new AnalyticsService(store));
+                new ChatService(store), new AnalyticsService(store), new MatchService(store));
         Server server = new Server(cfg, auth, app.routes());
         server.start();
         try {
@@ -98,6 +98,21 @@ class WebTest {
             assertEquals(303, dash.statusCode());
             assertEquals("/login", dash.headers().firstValue("Location").orElse(""));
 
+            // CSRF por token: o GET entrega cookie + campo, o POST sem eles é recusado
+            assertTrue(login.headers().allValues("Set-Cookie").stream().anyMatch(c -> c.startsWith("sva_csrf=")));
+            String token = login.headers().allValues("Set-Cookie").stream().filter(c -> c.startsWith("sva_csrf="))
+                    .findFirst().orElseThrow().split(";")[0].substring("sva_csrf=".length());
+            assertTrue(login.body().contains("name=\"_csrf\" value=\"" + token + "\""), "form deve carregar o token");
+
+            HttpResponse<String> noToken = postWith(http, base + "/logout", "", "sva_csrf=" + token);
+            assertTrue(noToken.headers().allValues("Set-Cookie").stream().anyMatch(c -> c.startsWith("sva_flash=error")),
+                    "POST sem _csrf deve falhar");
+            HttpResponse<String> wrong = postWith(http, base + "/logout", "_csrf=errado", "sva_csrf=" + token);
+            assertTrue(wrong.headers().allValues("Set-Cookie").stream().anyMatch(c -> c.startsWith("sva_flash=error")));
+            HttpResponse<String> good = postWith(http, base + "/logout", "_csrf=" + token, "sva_csrf=" + token);
+            assertEquals("/", good.headers().firstValue("Location").orElse(""));
+            assertTrue(good.headers().allValues("Set-Cookie").stream().noneMatch(c -> c.startsWith("sva_flash=error")));
+
             // CSRF: origem diferente é recusada
             HttpResponse<String> csrf = post(http, base + "/logout", "", "http://evil.example");
             assertEquals(303, csrf.statusCode()); // erro vira flash + redirect
@@ -110,6 +125,12 @@ class WebTest {
         } finally {
             server.stop();
         }
+    }
+
+    private static HttpResponse<String> postWith(HttpClient c, String url, String body, String cookie) throws Exception {
+        return c.send(HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.ofString(body))
+                .header("Content-Type", "application/x-www-form-urlencoded").header("Cookie", cookie).build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     private static HttpResponse<String> get(HttpClient c, String url) throws Exception {

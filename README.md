@@ -34,6 +34,17 @@ Demo (`RUN_SEED=true`): `recrutador` / `123456` (recrutador) e `adan` / `123456`
 | `sva.matcher` | motor de compatibilidade (TF-IDF + cosseno + fuzzy) — **idêntico ao original** |
 | `resources/schema.sql` | schema (mesmas tabelas; `CREATE ... IF NOT EXISTS`, aplicado ao iniciar) |
 
+## Melhorias da v4.1
+
+* **Busca e paginação de vagas** (`/jobs?q=&location=&page=`): título, empresa, descrição, habilidades e local; curingas do `LIKE` são escapados.
+* **Detalhe da vaga** (`/jobs/{id}`) com **pré-visualização de compatibilidade**: o candidato escolhe o currículo, vê o score, o feedback, as habilidades que casam (✓) e as que faltam (✗) *antes* de se candidatar.
+* **Recrutador** vê a mesma explicação em cada candidatura (habilidades cobertas × faltantes).
+* **Retirar candidatura** (bloqueado se aprovada ou se já há entrevista).
+* **CSRF de verdade**: token double-submit (`sva_csrf` + campo `_csrf` injetado em todo formulário POST), além da checagem de `Origin`.
+* **Sessão deslizante**: o token é renovado quando passa da metade da validade; quem está usando não é deslogado.
+* **Regras mais rígidas**: status só avança (`pending → reviewed → accepted/rejected`; aprovado/recusado são finais); entrevista só para candidaturas em análise/aprovadas e com data futura.
+* **Menu** mostra o número de mensagens não lidas; **log de acesso** por requisição (método, caminho, status, ms, IP).
+
 ## O que mudou em relação à versão Spring + Next.js
 
 * **Sessão**: JWT em cookie `HttpOnly; SameSite=Lax` (+ checagem de `Origin`/`Referer` nos POSTs).

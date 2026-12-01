@@ -35,11 +35,12 @@ public final class Main {
         Jwt jwt = new Jwt(cfg.secretKey(), cfg.tokenMinutes());
         Notifier notifier = new Notifier(cfg);
         AuthService auth = new AuthService(store, jwt);
+        ChatService chatService = new ChatService(store);
         App app = new App(cfg, store, auth, new JobService(store),
                 new ResumeService(store, new FileProcessor(cfg)), new ApplicationService(store, notifier),
-                new InterviewService(store, notifier), new ChatService(store), new AnalyticsService(store));
+                new InterviewService(store, notifier), chatService, new AnalyticsService(store), new MatchService(store));
 
-        Server server = new Server(cfg, auth, app.routes());
+        Server server = new Server(cfg, auth, app.routes()).unread(chatService::unread);
         server.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             LOG.log(Level.INFO, "Encerrando…");

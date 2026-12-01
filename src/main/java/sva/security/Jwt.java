@@ -27,15 +27,30 @@ public final class Jwt {
 
     public int expireSeconds() { return expireMinutes * 60; }
 
+    /** Conteúdo verificado de um token. */
+    public record Claims(String subject, long issuedAt, long expiresAt) {}
+
+    /** Metade da validade já passou: vale renovar o token (sessão deslizante). */
+    public boolean stale(Claims c) {
+        return Instant.now().getEpochSecond() - c.issuedAt() > expireSeconds() / 2;
+    }
+
     public String create(String subject) {
-        long now = Instant.now().getEpochSecond();
+        return createAt(subject, Instant.now().getEpochSecond());
+    }
+
+    String createAt(String subject, long now) {
         String payload = "{\"sub\":\"" + escape(subject) + "\",\"iat\":" + now + ",\"exp\":" + (now + expireSeconds()) + "}";
         String body = HEADER + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
         return body + "." + B64.encodeToString(sign(body));
     }
 
-    /** Devolve o subject se a assinatura e a validade estiverem corretas. */
     public Optional<String> verify(String token) {
+        return claims(token).map(Claims::subject);
+    }
+
+    /** Devolve os claims se a assinatura e a validade estiverem corretas. */
+    public Optional<Claims> claims(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
         }
@@ -53,7 +68,8 @@ public final class Jwt {
                     || !(claims.get("exp") instanceof Number exp) || exp.longValue() <= Instant.now().getEpochSecond()) {
                 return Optional.empty();
             }
-            return Optional.of(sub);
+            long iat = claims.get("iat") instanceof Number n ? n.longValue() : 0;
+            return Optional.of(new Claims(sub, iat, exp.longValue()));
         } catch (RuntimeException e) {
             return Optional.empty();
         }

@@ -28,10 +28,11 @@ public final class App {
     private final InterviewService interviews;
     private final ChatService chat;
     private final AnalyticsService analytics;
+    private final MatchService match;
 
     public App(Config cfg, Store store, AuthService auth, JobService jobs, ResumeService resumes,
                ApplicationService applications, InterviewService interviews, ChatService chat,
-               AnalyticsService analytics) {
+               AnalyticsService analytics, MatchService match) {
         this.cfg = cfg;
         this.store = store;
         this.auth = auth;
@@ -41,6 +42,7 @@ public final class App {
         this.interviews = interviews;
         this.chat = chat;
         this.analytics = analytics;
+        this.match = match;
     }
 
     public Router routes() {
@@ -56,6 +58,7 @@ public final class App {
         r.post("/logout", req -> Response.redirect("/").clearCookie(Server.TOKEN_COOKIE));
 
         r.get("/jobs", this::jobsPage);
+        r.get("/jobs/{id}", this::jobDetail);
         r.post("/jobs/{id}/apply", this::apply);
         r.post("/jobs/{id}/close", req -> toggleJob(req, false));
         r.post("/jobs/{id}/reopen", req -> toggleJob(req, true));
@@ -84,6 +87,11 @@ public final class App {
         r.post("/applications/{id}/status", req -> {
             String message = applications.updateStatus(req.pathInt("id"), req.param("status", ""), req.requireRecruiter());
             return Flash.ok(back(req, "/applications"), message);
+        });
+
+        r.post("/applications/{id}/withdraw", req -> {
+            applications.withdraw(req.pathInt("id"), req.requireCandidate());
+            return Flash.ok(back(req, "/applications"), "Candidatura retirada");
         });
 
         r.post("/interviews", this::scheduleInterview);
@@ -159,7 +167,28 @@ public final class App {
             mine = resumes.listMine(user);
             applications.mine(user).forEach(m -> applied.add(m.app().jobId()));
         }
-        return Response.html(Views.jobs(req, jobs.listActive(), mine, applied));
+        Integer page = req.intParam("page");
+        return Response.html(Views.jobs(req, jobs.search(req.param("q", ""), req.param("location", ""),
+                page == null ? 1 : page), mine, applied));
+    }
+
+    private Response jobDetail(Request req) {
+        User user = req.user();
+        Job job = jobs.get(req.pathInt("id"));
+        List<Resume> mine = List.of();
+        String appliedStatus = null;
+        Integer selected = null;
+        sva.matcher.AiMatcher.MatchResult preview = null;
+        if (user != null && user.isCandidate()) {
+            mine = resumes.listMine(user);
+            appliedStatus = applications.mine(user).stream().filter(m -> m.app().jobId() == job.id())
+                    .map(m -> m.app().status()).findFirst().orElse(null);
+            selected = req.intParam("resume_id");
+            if (selected != null && appliedStatus == null) {
+                preview = match.preview(user, job.id(), selected);
+            }
+        }
+        return Response.html(Views.jobDetail(req, job, mine, appliedStatus, selected, preview));
     }
 
     private Response apply(Request req) {
@@ -235,7 +264,12 @@ public final class App {
         List<JobApplication> apps = current == null ? List.of() : applications.forJob(current.id(), user);
         Map<Integer, List<InterviewView>> byApplication = interviews.mine(user).stream()
                 .collect(Collectors.groupingBy(iv -> iv.interview().applicationId()));
-        return Response.html(Views.recruiterApplications(req, mine, current, apps, byApplication, cfg.notificationTz()));
+        Map<Integer, sva.matcher.AiMatcher.MatchResult> matches = new HashMap<>();
+        for (JobApplication ja : apps) {
+            store.resume(ja.app().resumeId()).ifPresent(r -> matches.put(ja.app().id(), MatchService.compute(r, mine.stream()
+                    .filter(j -> j.id() == ja.app().jobId()).findFirst().orElseThrow())));
+        }
+        return Response.html(Views.recruiterApplications(req, mine, current, apps, byApplication, matches, cfg.notificationTz()));
     }
 
     private Response scheduleInterview(Request req) {

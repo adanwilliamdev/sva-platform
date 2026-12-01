@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import sva.db.Model.*;
+import sva.matcher.AiMatcher.MatchResult;
 import sva.service.ChatService;
 import sva.service.Lists;
 import sva.web.Request;
@@ -33,7 +34,9 @@ public final class Views {
         sb.append("<nav class=\"nav\"><div class=\"nav-inner\"><a class=\"brand\" href=\"/\"><span class=\"dot\">S</span>SVA</a>")
                 .append("<div class=\"nav-links\"><a href=\"/jobs\">Vagas</a>");
         if (user != null) {
-            sb.append("<a href=\"/dashboard\">Dashboard</a><a href=\"/chat\">Mensagens</a>");
+            long unread = req.unread();
+            sb.append("<a href=\"/dashboard\">Dashboard</a><a href=\"/chat\">Mensagens")
+                    .append(unread > 0 ? " <span class=\"badge b-warning\">" + unread + "</span>" : "").append("</a>");
         }
         sb.append("</div>");
         if (user != null) {
@@ -45,7 +48,19 @@ public final class Views {
                     .append("<a class=\"btn sm\" href=\"/register\">Cadastrar</a></div>");
         }
         sb.append("</div></nav>").append(flash(req)).append(body).append("</body></html>");
-        return sb.toString();
+        return injectCsrf(sb.toString(), req);
+    }
+
+    private static final java.util.regex.Pattern POST_FORM =
+            java.util.regex.Pattern.compile("(<form[^>]*method=\"post\"[^>]*>)");
+
+    /** Coloca o token CSRF em todo formulário POST da página. */
+    private static String injectCsrf(String html, Request req) {
+        if (req == null || req.csrf == null) {
+            return html;
+        }
+        return POST_FORM.matcher(html).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(
+                m.group(1) + "<input type=\"hidden\" name=\"_csrf\" value=\"" + e(req.csrf) + "\">"));
     }
 
     private static String flash(Request req) {
@@ -213,14 +228,22 @@ public final class Views {
 
     // ================================================================== vagas
 
-    public static String jobs(Request req, List<Job> jobs, List<Resume> resumes, Set<Integer> appliedJobIds) {
+    public static String jobs(Request req, Page<Job> page, List<Resume> resumes, Set<Integer> appliedJobIds) {
         User user = req.user();
         boolean candidate = user != null && user.isCandidate();
-        StringBuilder sb = new StringBuilder("<div style=\"margin-bottom:24px\"><h1>Vagas Disponíveis</h1>")
-                .append("<p class=\"muted small\">Encontre a oportunidade perfeita para você</p></div><div class=\"stack\">");
-        for (Job job : jobs) {
-            sb.append("<article class=\"card\"><div class=\"row between\" style=\"align-items:flex-start\"><h2 style=\"font-size:1.2rem\">")
-                    .append(e(job.title())).append("</h2>").append(job.active() ? "<span class=\"badge b-success\">Ativa</span>" : "")
+        StringBuilder sb = new StringBuilder("<div style=\"margin-bottom:20px\"><h1>Vagas Disponíveis</h1>")
+                .append("<p class=\"muted small\">Encontre a oportunidade perfeita para você</p></div>")
+                .append("<form method=\"get\" action=\"/jobs\" class=\"card row\" style=\"margin-bottom:20px;flex-wrap:nowrap\">")
+                .append("<input type=\"text\" name=\"q\" value=\"").append(e(page.q())).append("\" placeholder=\"Cargo, empresa ou habilidade\" aria-label=\"Buscar\">")
+                .append("<input type=\"text\" name=\"location\" value=\"").append(e(page.location())).append("\" placeholder=\"Local\" aria-label=\"Local\" style=\"max-width:200px\">")
+                .append("<button class=\"btn\" type=\"submit\">Buscar</button>")
+                .append(page.q().isEmpty() && page.location().isEmpty() ? "" : "<a class=\"btn ghost\" href=\"/jobs\">Limpar</a>")
+                .append("</form><p class=\"muted small\" style=\"margin-bottom:12px\">").append(page.total())
+                .append(page.total() == 1 ? " vaga encontrada" : " vagas encontradas").append("</p><div class=\"stack\">");
+        for (Job job : page.items()) {
+            sb.append("<article class=\"card\"><div class=\"row between\" style=\"align-items:flex-start\"><h2 style=\"font-size:1.2rem\"><a href=\"/jobs/")
+                    .append(job.id()).append("\" style=\"color:inherit\">").append(e(job.title())).append("</a></h2>")
+                    .append(job.active() ? "<span class=\"badge b-success\">Ativa</span>" : "")
                     .append("</div><p class=\"muted\" style=\"margin:6px 0\">").append(e(job.company())).append("</p>")
                     .append("<div class=\"row muted small\">");
             if (job.location() != null && !job.location().isEmpty()) {
@@ -229,33 +252,124 @@ public final class Views {
             if (job.salaryRange() != null && !job.salaryRange().isEmpty()) {
                 sb.append("<span>💰 ").append(e(job.salaryRange())).append("</span>");
             }
-            sb.append("</div><p class=\"muted small\" style=\"margin-top:10px\">").append(e(truncate(job.description(), 280)))
+            sb.append("<span>🗓 ").append(Format.date(job.createdAt())).append("</span></div>")
+                    .append("<p class=\"muted small\" style=\"margin-top:10px\">").append(e(truncate(job.description(), 280)))
                     .append("</p>").append(chips(job.skillsRequired(), MAX_SKILL_CHIPS));
+            sb.append("<div class=\"row\" style=\"margin-top:14px\"><a class=\"btn outline\" href=\"/jobs/").append(job.id()).append("\">Ver detalhes</a>");
             if (candidate) {
-                sb.append("<div style=\"margin-top:14px\">");
                 if (appliedJobIds.contains(job.id())) {
                     sb.append("<span class=\"btn secondary\" aria-disabled=\"true\">✓ Candidatura enviada</span>");
                 } else if (resumes.isEmpty()) {
                     sb.append("<a class=\"btn outline\" href=\"/resume\">Cadastrar Currículo</a>");
                 } else {
                     sb.append("<form method=\"post\" action=\"/jobs/").append(job.id()).append("/apply\" class=\"row\">")
-                            .append("<select name=\"resume_id\" aria-label=\"Currículo\" style=\"width:auto;min-width:220px\">");
+                            .append("<select name=\"resume_id\" aria-label=\"Currículo\" style=\"width:auto;min-width:200px\">");
                     for (Resume r : resumes) {
                         sb.append("<option value=\"").append(r.id()).append("\">").append(e(r.title())).append("</option>");
                     }
                     sb.append("</select><button class=\"btn\" type=\"submit\">Candidatar-se</button></form>");
                 }
-                sb.append("</div>");
             } else if (user != null && user.isRecruiter() && job.recruiterId() == user.id()) {
-                sb.append("<div style=\"margin-top:14px\"><a class=\"btn outline sm\" href=\"/applications?jobId=")
-                        .append(job.id()).append("\">Ver candidaturas</a></div>");
+                sb.append("<a class=\"btn outline sm\" href=\"/applications?jobId=").append(job.id()).append("\">Ver candidaturas</a>");
             }
-            sb.append("</article>");
+            sb.append("</div></article>");
         }
-        if (jobs.isEmpty()) {
-            sb.append(empty("💼", "Nenhuma vaga disponível", "Volte em breve para novas oportunidades!", null, null));
+        if (page.items().isEmpty()) {
+            sb.append(empty("💼", "Nenhuma vaga encontrada", page.q().isEmpty() && page.location().isEmpty()
+                    ? "Volte em breve para novas oportunidades!" : "Tente outros termos de busca.", null, null));
         }
-        return page(req, "Vagas", container(sb.append("</div>").toString()));
+        return page(req, "Vagas", container(sb.append("</div>").append(pager(page)).toString()));
+    }
+
+    private static String pager(Page<?> p) {
+        if (p.pages() <= 1) {
+            return "";
+        }
+        String base = "/jobs?q=" + urlEncode(p.q()) + "&location=" + urlEncode(p.location()) + "&page=";
+        return "<nav class=\"row\" style=\"justify-content:center;margin-top:24px\" aria-label=\"Paginação\">"
+                + (p.hasPrev() ? "<a class=\"btn outline sm\" href=\"" + e(base + (p.page() - 1)) + "\">← Anterior</a>" : "<span class=\"btn ghost sm\" aria-disabled=\"true\">← Anterior</span>")
+                + "<span class=\"muted small\">Página " + p.page() + " de " + p.pages() + "</span>"
+                + (p.hasNext() ? "<a class=\"btn outline sm\" href=\"" + e(base + (p.page() + 1)) + "\">Próxima →</a>" : "<span class=\"btn ghost sm\" aria-disabled=\"true\">Próxima →</span>")
+                + "</nav>";
+    }
+
+    private static String urlEncode(String s) {
+        return java.net.URLEncoder.encode(s == null ? "" : s, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Habilidades que casam (verde) e que faltam (amarelo) numa comparação currículo × vaga. */
+    private static String skillBlock(MatchResult m) {
+        StringBuilder sb = new StringBuilder();
+        List<String> matched = m.breakdown().matchedSkillNames();
+        List<String> missing = sva.service.MatchService.missingSkills(m);
+        if (m.breakdown().totalSkills() == 0) {
+            return "<p class=\"subtle small\">A vaga não lista habilidades; o score usa só a similaridade de texto.</p>";
+        }
+        sb.append("<p class=\"small\" style=\"margin-top:10px\"><strong>Habilidades:</strong> ").append(m.breakdown().matchedSkills())
+                .append(" de ").append(m.breakdown().totalSkills()).append(" exigidas</p><ul class=\"chips\" style=\"margin-top:6px\">");
+        for (String s : matched) {
+            sb.append("<li><span class=\"badge b-success\">✓ ").append(e(s)).append("</span></li>");
+        }
+        for (String s : missing) {
+            sb.append("<li><span class=\"badge b-warning\">✗ ").append(e(s)).append("</span></li>");
+        }
+        return sb.append("</ul>").toString();
+    }
+
+    /** Detalhe da vaga; para candidatos, mostra a prévia de compatibilidade do currículo escolhido. */
+    public static String jobDetail(Request req, Job job, List<Resume> resumes, String appliedStatus,
+                                   Integer selectedResumeId, MatchResult preview) {
+        User user = req.user();
+        StringBuilder sb = new StringBuilder("<div class=\"card\"><div class=\"row between\" style=\"align-items:flex-start\"><div><h1>")
+                .append(e(job.title())).append("</h1><p class=\"muted\" style=\"margin-top:4px\">").append(e(job.company())).append("</p></div>")
+                .append(job.active() ? "<span class=\"badge b-success\">Ativa</span>" : "<span class=\"badge b-danger\">Encerrada</span>")
+                .append("</div><div class=\"row muted small\" style=\"margin-top:10px\">");
+        if (job.location() != null && !job.location().isEmpty()) {
+            sb.append("<span>📍 ").append(e(job.location())).append("</span>");
+        }
+        if (job.salaryRange() != null && !job.salaryRange().isEmpty()) {
+            sb.append("<span>💰 ").append(e(job.salaryRange())).append("</span>");
+        }
+        sb.append("<span>🗓 Publicada em ").append(Format.date(job.createdAt())).append("</span></div>")
+                .append("<h2 style=\"margin-top:20px\">Descrição</h2><p style=\"white-space:pre-wrap;margin-top:6px\">").append(e(job.description())).append("</p>")
+                .append(bulletSection("Requisitos", Lists.parse(job.requirements())));
+        if (!Lists.parse(job.skillsRequired()).isEmpty()) {
+            sb.append("<h2 style=\"margin-top:20px\">Habilidades</h2>").append(chips(job.skillsRequired(), 100));
+        }
+        sb.append("</div>");
+
+        sb.append("<div class=\"card\">");
+        if (user == null) {
+            sb.append("<p>Para se candidatar, <a href=\"/login\">entre</a> ou <a href=\"/register\">crie sua conta</a>.</p>");
+        } else if (user.isRecruiter()) {
+            sb.append(job.recruiterId() == user.id()
+                    ? "<a class=\"btn\" href=\"/applications?jobId=" + job.id() + "\">Ver candidaturas desta vaga</a>"
+                    : "<p class=\"muted\">Você está logado como recrutador.</p>");
+        } else if (appliedStatus != null) {
+            sb.append("<div class=\"row between\"><p><strong>Você já se candidatou a esta vaga.</strong></p>")
+                    .append(Format.applicationBadge(appliedStatus)).append("</div><p style=\"margin-top:10px\"><a href=\"/applications\">Ver minhas candidaturas →</a></p>");
+        } else if (!job.active()) {
+            sb.append("<p class=\"muted\">Esta vaga não está mais recebendo candidaturas.</p>");
+        } else if (resumes.isEmpty()) {
+            sb.append("<p class=\"muted\" style=\"margin-bottom:12px\">Cadastre um currículo para ver sua compatibilidade e se candidatar.</p><a class=\"btn\" href=\"/resume\">Cadastrar Currículo</a>");
+        } else {
+            sb.append("<h2>Sua compatibilidade</h2><form method=\"get\" action=\"/jobs/").append(job.id())
+                    .append("\" class=\"row\" style=\"margin-top:10px\"><select name=\"resume_id\" aria-label=\"Currículo\" style=\"width:auto;min-width:240px\">");
+            for (Resume r : resumes) {
+                sb.append("<option value=\"").append(r.id()).append("\"").append(selectedResumeId != null && selectedResumeId == r.id() ? " selected" : "")
+                        .append(">").append(e(r.title())).append("</option>");
+            }
+            sb.append("</select><button class=\"btn secondary\" type=\"submit\">Calcular</button></form>");
+            if (preview != null && selectedResumeId != null) {
+                sb.append("<div class=\"row\" style=\"margin-top:16px;align-items:flex-start;flex-wrap:nowrap\">").append(scoreCircle(preview.score()))
+                        .append("<div><p>").append(e(preview.feedback())).append("</p>").append(skillBlock(preview)).append("</div></div>")
+                        .append("<form method=\"post\" action=\"/jobs/").append(job.id()).append("/apply\" style=\"margin-top:16px\">")
+                        .append("<input type=\"hidden\" name=\"resume_id\" value=\"").append(selectedResumeId).append("\">")
+                        .append("<button class=\"btn\" type=\"submit\">Candidatar-se com este currículo</button></form>");
+            }
+        }
+        sb.append("</div><p style=\"margin-top:16px\"><a class=\"btn outline\" href=\"/jobs\">← Todas as vagas</a></p>");
+        return page(req, job.title(), container("<div class=\"stack\">" + sb + "</div>"));
     }
 
     private static String truncate(String s, int max) {
@@ -506,7 +620,11 @@ public final class Views {
                     .append(m.jobLocation() != null && !m.jobLocation().isEmpty() ? " · " + e(m.jobLocation()) : "")
                     .append("</p><p class=\"subtle small\">Enviada em ").append(Format.date(m.app().appliedAt()))
                     .append("</p></div><div class=\"row\">").append(scoreCircle(m.app().scoreOrZero()))
-                    .append(Format.applicationBadge(m.app().status())).append("</div></article>");
+                    .append(Format.applicationBadge(m.app().status()));
+            if (!"accepted".equals(m.app().status())) {
+                sb.append(postButton("/applications/" + m.app().id() + "/withdraw", "Retirar", "outline sm"));
+            }
+            sb.append("<a class=\"btn secondary sm\" href=\"/jobs/").append(m.app().jobId()).append("\">Ver vaga</a></div></article>");
         }
         if (apps.isEmpty()) {
             sb.append(empty("📋", "Nenhuma candidatura ainda", "Comece a buscar vagas agora!", "Buscar Vagas", "/jobs"));
@@ -516,7 +634,7 @@ public final class Views {
 
     public static String recruiterApplications(Request req, List<Job> jobs, Job current, List<JobApplication> apps,
                                                Map<Integer, List<InterviewView>> interviewsByApplication,
-                                               String zoneLabel) {
+                                               Map<Integer, MatchResult> matches, String zoneLabel) {
         StringBuilder sb = new StringBuilder("<div class=\"row between\" style=\"margin-bottom:24px\"><div><h1>Candidaturas")
                 .append(current != null ? " - " + e(current.title()) : "").append("</h1><p class=\"muted small\">")
                 .append(apps.size()).append(" candidatura(s) encontrada(s)</p></div><div class=\"row\">");
@@ -545,7 +663,9 @@ public final class Views {
             sb.append("<article class=\"card\"><div class=\"row between\"><div><h2 style=\"font-size:1.1rem\">")
                     .append(e(ja.candidateName())).append("</h2><p class=\"subtle small\">Candidatou-se em ")
                     .append(Format.date(a.appliedAt())).append("</p></div><div class=\"row\">").append(scoreCircle(a.scoreOrZero()))
-                    .append(Format.applicationBadge(a.status())).append("</div></div><div class=\"row\" style=\"margin-top:14px\">")
+                    .append(Format.applicationBadge(a.status())).append("</div></div>")
+                    .append(matches.containsKey(a.id()) ? skillBlock(matches.get(a.id())) : "")
+                    .append("<div class=\"row\" style=\"margin-top:14px\">")
                     .append("<a class=\"btn secondary sm\" href=\"/resumes/").append(a.resumeId()).append("\">Currículo</a>")
                     .append(postButton("/chat/start", "Chat", "secondary sm", "job_id", String.valueOf(a.jobId()),
                             "candidate_id", String.valueOf(a.candidateId())));

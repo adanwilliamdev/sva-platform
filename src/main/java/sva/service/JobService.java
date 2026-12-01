@@ -30,6 +30,19 @@ public final class JobService {
                 Lists.blankToNull(location), Lists.blankToNull(salary));
     }
 
+    public static final int PAGE_SIZE = 10;
+
+    /** Busca vagas ativas por texto (título, empresa, descrição, habilidades) e local, paginadas. */
+    public sva.db.Model.Page<Job> search(String q, String location, int page) {
+        String query = q == null ? "" : q.strip();
+        String loc = location == null ? "" : location.strip();
+        int total = store.countJobs(query, loc);
+        int pages = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+        int current = Math.min(Math.max(page, 1), pages);
+        return new sva.db.Model.Page<>(store.searchJobs(query, loc, PAGE_SIZE, (current - 1) * PAGE_SIZE), total,
+                current, PAGE_SIZE, query, loc);
+    }
+
     public List<Job> listActive() { return store.jobs(true, 200); }
 
     public List<Job> listOfRecruiter(User recruiter) { return store.jobsOfRecruiter(recruiter.id()); }

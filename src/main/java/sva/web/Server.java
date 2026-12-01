@@ -26,6 +26,8 @@ public final class Server {
     private static final Logger LOG = Logger.getLogger(Server.class.getName());
     public static final String TOKEN_COOKIE = "sva_token";
     public static final String FLASH_COOKIE = "sva_flash";
+    public static final String CSRF_COOKIE = "sva_csrf";
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
     private static final int MAX_FORM_BYTES = 1024 * 1024;
     private static final Pattern SAFE_STATIC = Pattern.compile("[A-Za-z0-9._-]+");
 
@@ -34,12 +36,19 @@ public final class Server {
     private final Router router;
     private final RateLimiter limiter = new RateLimiter();
     private final boolean trustProxy = Boolean.parseBoolean(System.getenv().getOrDefault("TRUST_PROXY", "false"));
+    private java.util.function.ToLongFunction<sva.db.Model.User> unread = u -> 0;
     private HttpServer http;
 
     public Server(Config cfg, AuthService auth, Router router) {
         this.cfg = cfg;
         this.auth = auth;
         this.router = router;
+    }
+
+    /** Função usada pelo menu para contar mensagens não lidas. */
+    public Server unread(java.util.function.ToLongFunction<sva.db.Model.User> fn) {
+        this.unread = fn;
+        return this;
     }
 
     public void start() throws IOException {
@@ -59,6 +68,7 @@ public final class Server {
     // ------------------------------------------------------------------ ciclo da requisição
 
     private void handle(HttpExchange ex) throws IOException {
+        long started = System.nanoTime();
         Response response;
         Request req = null;
         try {
@@ -73,7 +83,46 @@ public final class Server {
         if (req != null && req.flash != null && response.status < 300 && !response.headers.containsKey("Set-Cookie")) {
             response.clearCookie(FLASH_COOKIE);
         }
+        if (req != null && !isAsset(req.path)) {
+            if (req.csrfIsNew) {
+                response.cookie(CSRF_COOKIE, req.csrf, 60 * 60 * 24 * 30, cfg.production());
+            }
+            renewSession(req, response);
+            LOG.info(req.method + " " + req.path + " " + response.status + " "
+                    + (System.nanoTime() - started) / 1_000_000 + "ms " + req.ip);
+        }
         send(ex, response);
+    }
+
+    private static boolean isAsset(String path) {
+        return path.startsWith("/static/") || path.equals("/favicon.ico");
+    }
+
+    /** Sessão deslizante: quem continua usando o site não é deslogado no meio do uso. */
+    private void renewSession(Request req, Response response) {
+        String token = req.cookies.get(TOKEN_COOKIE);
+        boolean touchesToken = response.headers.getOrDefault("Set-Cookie", java.util.List.of()).stream()
+                .anyMatch(c -> c.startsWith(TOKEN_COOKIE + "="));
+        if (token != null && !touchesToken && req.userIfLoaded() != null) {
+            auth.renewal(token).ifPresent(t ->
+                    response.cookie(TOKEN_COOKIE, t, cfg.tokenMinutes() * 60, cfg.production()));
+        }
+    }
+
+    private static String newToken() {
+        byte[] b = new byte[24];
+        RANDOM.nextBytes(b);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    /** Double-submit cookie: o campo _csrf do formulário precisa ser igual ao cookie. */
+    private static void checkCsrf(Request req) {
+        String sent = req.param("_csrf");
+        if (req.csrfIsNew || sent == null
+                || !java.security.MessageDigest.isEqual(sent.getBytes(StandardCharsets.UTF_8),
+                        req.csrf.getBytes(StandardCharsets.UTF_8))) {
+            throw ApiException.forbidden("A sessão do formulário expirou. Recarregue a página e tente novamente.");
+        }
     }
 
     private Response dispatch(Request req, HttpExchange ex) throws Exception {
@@ -89,14 +138,15 @@ public final class Server {
             return Response.html(429, Views.error(req, 429, "Muitas requisições. Tente novamente em " + wait + "s."))
                     .header("Retry-After", String.valueOf(wait));
         }
-        if (req.isPost()) {
-            checkOrigin(req);
-            readBody(req, ex);
-        }
         Router.Match match = router.find(req.method, path);
         if (match.handler() == null) {
             throw match.pathExists() ? new ApiException(405, "Método não permitido")
                     : ApiException.notFound("Página não encontrada");
+        }
+        if (req.isPost()) {
+            checkOrigin(req);
+            readBody(req, ex);
+            checkCsrf(req);
         }
         req.pathParams.putAll(match.params());
         return match.handler().handle(req);
@@ -154,6 +204,10 @@ public final class Server {
         Request req = new Request(ex.getRequestMethod().toUpperCase(), ex.getRequestURI().getPath(), ip,
                 () -> auth.userFromToken(cookies.get(TOKEN_COOKIE)).orElse(null));
         req.cookies.putAll(cookies);
+        String csrf = cookies.get(CSRF_COOKIE);
+        req.csrfIsNew = csrf == null || csrf.length() < 20;
+        req.csrf = req.csrfIsNew ? newToken() : csrf;
+        req.unreadFn = unread;
         for (Map.Entry<String, java.util.List<String>> h : ex.getRequestHeaders().entrySet()) {
             if (h.getKey() != null && !h.getValue().isEmpty()) {
                 req.headers.put(h.getKey().toLowerCase(), h.getValue().get(0));

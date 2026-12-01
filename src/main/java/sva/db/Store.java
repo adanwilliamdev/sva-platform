@@ -94,6 +94,29 @@ public final class Store {
                 JOB, limit);
     }
 
+    private static final String JOB_FILTER = """
+             where is_active = true
+               and (?::text = '' or title ilike ? or company ilike ? or description ilike ?
+                    or coalesce(skills_required, '') ilike ?)
+               and (?::text = '' or coalesce(location, '') ilike ?)""";
+
+    /** Escapa curingas do LIKE para tratar a busca do usuário como texto literal. */
+    public static String likePattern(String s) {
+        return "%" + s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
+    public List<Job> searchJobs(String q, String location, int limit, int offset) {
+        String pq = likePattern(q);
+        return db.query("select * from jobs" + JOB_FILTER + " order by created_at desc, id desc limit ? offset ?", JOB,
+                q, pq, pq, pq, pq, location, likePattern(location), limit, offset);
+    }
+
+    public int countJobs(String q, String location) {
+        String pq = likePattern(q);
+        return db.queryOne("select count(*) from jobs" + JOB_FILTER, rs -> rs.getInt(1),
+                q, pq, pq, pq, pq, location, likePattern(location)).orElse(0);
+    }
+
     public List<Job> jobsOfRecruiter(int recruiterId) {
         return db.query("select * from jobs where recruiter_id = ? order by id", JOB, recruiterId);
     }
@@ -158,6 +181,15 @@ public final class Store {
 
     public Optional<Application> application(int id) {
         return db.queryOne("select * from applications where id = ?", APPLICATION, id);
+    }
+
+    public void deleteApplication(int id) {
+        db.update("delete from applications where id = ?", id);
+    }
+
+    public int interviewCountOfApplication(int applicationId) {
+        return db.queryOne("select count(*) from interviews where application_id = ?", rs -> rs.getInt(1),
+                applicationId).orElse(0);
     }
 
     public void setApplicationStatus(int id, String status) {

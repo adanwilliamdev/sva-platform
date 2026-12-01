@@ -18,6 +18,20 @@ class SecurityTest {
     }
 
     @Test
+    void sessionRenewalOnlyAfterHalfLife() {
+        Jwt jwt = new Jwt(SECRET, 30);
+        Jwt.Claims fresh = jwt.claims(jwt.create("ana")).orElseThrow();
+        assertFalse(jwt.stale(fresh));
+        long twentyMinAgo = java.time.Instant.now().getEpochSecond() - 20 * 60;
+        // token com 20 min de vida (mais da metade de 30): deve renovar, e ainda é válido
+        Jwt.Claims old = jwt.claims(jwt.createAt("ana", twentyMinAgo)).orElseThrow();
+        assertTrue(jwt.stale(old));
+        assertEquals("ana", old.subject());
+        // fora da janela (31 min) o token já expirou
+        assertTrue(jwt.claims(jwt.createAt("ana", twentyMinAgo - 11 * 60)).isEmpty());
+    }
+
+    @Test
     void jwtRoundTripAndTamper() {
         Jwt jwt = new Jwt(SECRET, 30);
         String token = jwt.create("maria \"quote\"");

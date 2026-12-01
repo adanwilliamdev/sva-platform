@@ -6,10 +6,7 @@ import sva.db.Db;
 import sva.db.Model;
 import sva.db.Model.*;
 import sva.db.Store;
-import sva.matcher.AiMatcher;
-import sva.matcher.AiMatcher.JobData;
 import sva.matcher.AiMatcher.MatchResult;
-import sva.matcher.AiMatcher.ResumeData;
 
 public final class ApplicationService {
     private static final String ALREADY_APPLIED = "Already applied";
@@ -35,9 +32,7 @@ public final class ApplicationService {
         if (!job.active()) {
             throw ApiException.badRequest("Job is not accepting applications");
         }
-        MatchResult result = AiMatcher.calculateCompatibility(
-                new ResumeData(resume.skills(), resume.experience(), resume.education(), resume.rawText()),
-                new JobData(job.title(), job.description(), job.skillsRequired(), job.requirements()));
+        MatchResult result = MatchService.compute(resume, job);
         Application application;
         try {
             application = store.insertApplication(job.id(), candidate.id(), resume.id(), result.score());
@@ -63,6 +58,31 @@ public final class ApplicationService {
                 : new JobApplication(ja.app(), "Candidato #" + ja.app().candidateId())).toList();
     }
 
+    /** pending → reviewed|rejected; reviewed → accepted|rejected; accepted/rejected são finais. */
+    public static boolean canTransition(String from, String to) {
+        return switch (from) {
+            case Model.PENDING -> Model.REVIEWED.equals(to) || Model.REJECTED.equals(to);
+            case Model.REVIEWED -> Model.ACCEPTED.equals(to) || Model.REJECTED.equals(to);
+            default -> false;
+        };
+    }
+
+    /** O candidato retira a própria candidatura (se não aprovada e sem entrevistas). */
+    public void withdraw(int applicationId, User user) {
+        Application application = store.application(applicationId)
+                .orElseThrow(() -> ApiException.notFound("Application not found"));
+        if (application.candidateId() != user.id()) {
+            throw ApiException.forbidden("Not authorized");
+        }
+        if (Model.ACCEPTED.equals(application.status())) {
+            throw ApiException.conflict("Candidaturas aprovadas não podem ser retiradas.");
+        }
+        if (store.interviewCountOfApplication(applicationId) > 0) {
+            throw ApiException.conflict("Há entrevista ligada a esta candidatura. Fale com o recrutador.");
+        }
+        store.deleteApplication(applicationId);
+    }
+
     public String updateStatus(int applicationId, String status, User user) {
         if (!STATUSES.contains(status)) {
             throw ApiException.unprocessable("status: valor inválido");
@@ -72,6 +92,10 @@ public final class ApplicationService {
         Job job = store.job(application.jobId()).orElse(null);
         if (job == null || job.recruiterId() != user.id()) {
             throw ApiException.forbidden("Not authorized");
+        }
+        if (!canTransition(application.status(), status)) {
+            throw ApiException.conflict("Não é possível mudar a candidatura de “"
+                    + application.status() + "” para “" + status + "”.");
         }
         store.setApplicationStatus(applicationId, status);
         store.userById(application.candidateId()).map(User::email).filter(e -> !e.isEmpty())

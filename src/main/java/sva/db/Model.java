@@ -62,6 +62,13 @@ public final class Model {
 
     public record Message(int id, int conversationId, int senderId, String message, boolean read, Instant createdAt) {}
 
+    /** Página de resultados de uma listagem. */
+    public record Page<T>(java.util.List<T> items, int total, int page, int pageSize, String q, String location) {
+        public int pages() { return Math.max(1, (total + pageSize - 1) / pageSize); }
+        public boolean hasPrev() { return page > 1; }
+        public boolean hasNext() { return page < pages(); }
+    }
+
     // --- analytics ---
     public record JobSummary(int jobId, String title, String company, boolean active, int applications, double avgScore) {}
     public record TopCandidate(int applicationId, String candidateName, String jobTitle, int jobId, String status, double score) {}

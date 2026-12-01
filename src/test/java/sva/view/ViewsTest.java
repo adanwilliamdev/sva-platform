@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import sva.db.Model.*;
+import sva.matcher.AiMatcher;
+import sva.matcher.AiMatcher.MatchResult;
 import sva.web.Request;
 
 class ViewsTest {
@@ -19,6 +21,8 @@ class ViewsTest {
     private static Request req(User u) {
         Request r = new Request("GET", "/", "127.0.0.1", () -> u);
         r.flash = "error|" + XSS;
+        r.csrf = "tok_abc-123";
+        r.unreadFn = x -> 3;
         return r;
     }
 
@@ -45,9 +49,17 @@ class ViewsTest {
         clean(Views.register(req(null), Map.of("full_name", XSS, "email", XSS), XSS));
         clean(Views.error(req(null), 404, XSS));
         clean(Views.error(null, 500, XSS));
-        clean(Views.jobs(req(CANDIDATE), List.of(job), List.of(resume), Set.of()));
-        clean(Views.jobs(req(CANDIDATE), List.of(job), List.of(), Set.of(1)));
-        clean(Views.jobs(req(RECRUITER), List.of(job), List.of(), Set.of()));
+        Page<Job> page = new Page<>(List.of(job), 25, 2, 10, XSS, XSS);
+        clean(Views.jobs(req(CANDIDATE), page, List.of(resume), Set.of()));
+        clean(Views.jobs(req(CANDIDATE), page, List.of(), Set.of(1)));
+        clean(Views.jobs(req(RECRUITER), new Page<>(List.of(), 0, 1, 10, "", ""), List.of(), Set.of()));
+        MatchResult preview = AiMatcher.calculateCompatibility(
+                new AiMatcher.ResumeData("[\"Java\"]", null, null, "Java dev"),
+                new AiMatcher.JobData(XSS, XSS, "[\"Java\",\"SQL\"]", null));
+        clean(Views.jobDetail(req(CANDIDATE), job, List.of(resume), null, 1, preview));
+        clean(Views.jobDetail(req(CANDIDATE), job, List.of(resume), "pending", null, null));
+        clean(Views.jobDetail(req(null), job, List.of(), null, null, null));
+        clean(Views.jobDetail(req(RECRUITER), job, List.of(), null, null, null));
         clean(Views.postJob(req(RECRUITER), Map.of("title", XSS), XSS));
         clean(Views.resumes(req(CANDIDATE), List.of(resume), Map.of("title", XSS), XSS));
         clean(Views.resumeDetail(req(RECRUITER), resume, XSS));
@@ -56,12 +68,26 @@ class ViewsTest {
         clean(Views.recruiterDashboard(req(RECRUITER), an, List.of(ivv)));
         clean(Views.candidateApplications(req(CANDIDATE), List.of(new MyApplication(app, XSS, XSS, XSS))));
         clean(Views.recruiterApplications(req(RECRUITER), List.of(job, job), job, List.of(new JobApplication(app, XSS)),
-                Map.of(1, List.of(ivv)), "America/Sao_Paulo"));
-        clean(Views.recruiterApplications(req(RECRUITER), List.of(), null, List.of(), Map.of(), "UTC"));
+                Map.of(1, List.of(ivv)), Map.of(1, preview), "America/Sao_Paulo"));
+        clean(Views.recruiterApplications(req(RECRUITER), List.of(), null, List.of(), Map.of(), Map.of(), "UTC"));
         clean(Views.chat(req(CANDIDATE), List.of(conv), conv));
         clean(Views.chat(req(RECRUITER), List.of(), null));
         String msgs = Views.chatMessages(req(CANDIDATE), List.of(new Message(1, 1, 2, XSS, false, Instant.now())), 2);
         assertFalse(msgs.contains(XSS));
         assertTrue(msgs.contains("http-equiv=\"refresh\""));
+    }
+
+    @Test
+    void csrfTokenIsInjectedInEveryPostForm() {
+        String html = Views.jobDetail(req(CANDIDATE), new Job(1, 1, "T", "C", "D", null, null, null, null, true, Instant.now()),
+                List.of(new Resume(1, 2, "R", null, null, null, null, null, null, Instant.now())), null, 1,
+                AiMatcher.calculateCompatibility(new AiMatcher.ResumeData("[]", null, null, "x"),
+                        new AiMatcher.JobData("T", "D", null, null)));
+        int posts = html.split("method=\"post\"", -1).length - 1;
+        int tokens = html.split("name=\"_csrf\" value=\"tok_abc-123\"", -1).length - 1;
+        assertTrue(posts >= 2, "esperava formulários POST");
+        assertTrue(posts == tokens, "todo POST precisa do token (" + posts + " vs " + tokens + ")");
+        assertFalse(Views.jobs(req(CANDIDATE), new Page<>(List.of(), 0, 1, 10, "", ""), List.of(), Set.of())
+                .contains("method=\"get\"><input type=\"hidden\" name=\"_csrf\""), "GET não recebe token");
     }
 }
