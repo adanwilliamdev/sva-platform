@@ -1,5 +1,4 @@
+target/
+uploads/
 .env
-*.log
-.DS_Store
-.idea
-.vscode
+*.class

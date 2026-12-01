@@ -1,0 +1,290 @@
+package sva.web;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import sva.Config;
+import sva.db.Model.*;
+import sva.db.Store;
+import sva.service.*;
+import sva.view.Format;
+import sva.view.Views;
+
+/** Rotas da aplicação: liga requisições HTTP aos serviços e às views. */
+public final class App {
+    private final Config cfg;
+    private final Store store;
+    private final AuthService auth;
+    private final JobService jobs;
+    private final ResumeService resumes;
+    private final ApplicationService applications;
+    private final InterviewService interviews;
+    private final ChatService chat;
+    private final AnalyticsService analytics;
+
+    public App(Config cfg, Store store, AuthService auth, JobService jobs, ResumeService resumes,
+               ApplicationService applications, InterviewService interviews, ChatService chat,
+               AnalyticsService analytics) {
+        this.cfg = cfg;
+        this.store = store;
+        this.auth = auth;
+        this.jobs = jobs;
+        this.resumes = resumes;
+        this.applications = applications;
+        this.interviews = interviews;
+        this.chat = chat;
+        this.analytics = analytics;
+    }
+
+    public Router routes() {
+        Router r = new Router();
+        r.get("/", req -> Response.html(Views.home(req)));
+        r.get("/health", this::health);
+
+        r.get("/login", req -> req.user() != null ? Response.redirect("/dashboard") : Response.html(Views.login(req, "", null)));
+        r.post("/login", this::login);
+        r.get("/register", req -> req.user() != null ? Response.redirect("/dashboard")
+                : Response.html(Views.register(req, Map.of(), null)));
+        r.post("/register", this::register);
+        r.post("/logout", req -> Response.redirect("/").clearCookie(Server.TOKEN_COOKIE));
+
+        r.get("/jobs", this::jobsPage);
+        r.post("/jobs/{id}/apply", this::apply);
+        r.post("/jobs/{id}/close", req -> toggleJob(req, false));
+        r.post("/jobs/{id}/reopen", req -> toggleJob(req, true));
+        r.get("/post-job", req -> {
+            req.requireRecruiter();
+            return Response.html(Views.postJob(req, Map.of(), null));
+        });
+        r.post("/post-job", this::postJob);
+
+        r.get("/dashboard", this::dashboard);
+
+        r.get("/resume", req -> Response.html(Views.resumes(req, resumes.listMine(req.requireCandidate()), Map.of(), null)));
+        r.post("/resume", this::createResume);
+        r.post("/resume/{id}/delete", req -> {
+            resumes.delete(req.pathInt("id"), req.requireCandidate());
+            return Flash.ok("/resume", "Currículo excluído");
+        });
+        r.get("/resumes/{id}", req -> {
+            User user = req.requireUser();
+            Resume resume = resumes.get(req.pathInt("id"), user);
+            String owner = store.userById(resume.userId()).map(User::fullName).orElse(null);
+            return Response.html(Views.resumeDetail(req, resume, owner));
+        });
+
+        r.get("/applications", this::applicationsPage);
+        r.post("/applications/{id}/status", req -> {
+            String message = applications.updateStatus(req.pathInt("id"), req.param("status", ""), req.requireRecruiter());
+            return Flash.ok(back(req, "/applications"), message);
+        });
+
+        r.post("/interviews", this::scheduleInterview);
+        r.post("/interviews/{id}/cancel", req -> {
+            interviews.cancel(req.pathInt("id"), req.requireRecruiter());
+            return Flash.ok(back(req, "/dashboard"), "Entrevista cancelada");
+        });
+
+        r.get("/chat", req -> {
+            User user = req.requireUser();
+            return Response.html(Views.chat(req, chat.list(user), null));
+        });
+        r.get("/chat/{id}", this::chatPage);
+        r.get("/chat/{id}/messages", req -> {
+            User user = req.requireUser();
+            return Response.html(Views.chatMessages(req, chat.open(req.pathInt("id"), user), user.id()));
+        });
+        r.post("/chat/{id}/send", req -> {
+            int id = req.pathInt("id");
+            chat.send(id, req.requireUser(), req.param("message", ""));
+            return Response.redirect("/chat/" + id);
+        });
+        r.post("/chat/start", req -> {
+            User user = req.requireRecruiter();
+            Integer jobId = req.intParam("job_id");
+            if (jobId == null) {
+                throw ApiException.unprocessable("job_id: Input should be greater than 0");
+            }
+            int id = chat.start(user, jobId, req.intParam("candidate_id"));
+            return Flash.ok("/chat/" + id, "💬 Chat iniciado!");
+        });
+        return r;
+    }
+
+    // ------------------------------------------------------------------ handlers
+
+    private Response health(Request req) {
+        boolean db = store.db().ping();
+        return Response.bytes("application/json", ("{\"status\":\"" + (db ? "ok" : "degraded") + "\",\"database\":\""
+                + (db ? "up" : "down") + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private Response login(Request req) {
+        String username = req.param("username", "");
+        try {
+            String token = auth.login(username, req.param("password", ""));
+            return Flash.ok("/dashboard", "Login realizado com sucesso! 🎉")
+                    .cookie(Server.TOKEN_COOKIE, token, tokenSeconds(), cfg.production());
+        } catch (ApiException e) {
+            return Response.html(e.status(), Views.login(req, username, e.getMessage()));
+        }
+    }
+
+    private Response register(Request req) {
+        Map<String, String> values = new HashMap<>();
+        for (String k : List.of("full_name", "email", "username", "user_type")) {
+            values.put(k, req.param(k, ""));
+        }
+        try {
+            auth.register(values.get("email"), values.get("username"), values.get("full_name"),
+                    req.param("password", ""), values.get("user_type"));
+            return Flash.ok("/login", "Conta criada com sucesso! Faça login para continuar.");
+        } catch (ApiException e) {
+            return Response.html(e.status(), Views.register(req, values, e.getMessage()));
+        }
+    }
+
+    private Response jobsPage(Request req) {
+        User user = req.user();
+        List<Resume> mine = List.of();
+        Set<Integer> applied = new HashSet<>();
+        if (user != null && user.isCandidate()) {
+            mine = resumes.listMine(user);
+            applications.mine(user).forEach(m -> applied.add(m.app().jobId()));
+        }
+        return Response.html(Views.jobs(req, jobs.listActive(), mine, applied));
+    }
+
+    private Response apply(Request req) {
+        User user = req.requireCandidate();
+        Integer resumeId = req.intParam("resume_id");
+        if (resumeId == null) {
+            throw ApiException.unprocessable("resume_id: selecione um currículo");
+        }
+        Application a = applications.apply(user, req.pathInt("id"), resumeId);
+        return Flash.ok("/jobs", "Candidatura enviada! Compatibilidade: " + Format.pct(a.scoreOrZero()) + "%");
+    }
+
+    private Response toggleJob(Request req, boolean active) {
+        String message = jobs.setActive(req.pathInt("id"), active, req.requireRecruiter());
+        return Flash.ok("/applications?jobId=" + req.pathInt("id"), message);
+    }
+
+    private Response postJob(Request req) {
+        User user = req.requireRecruiter();
+        Map<String, String> values = new HashMap<>();
+        for (String k : List.of("title", "company", "location", "salary_range", "description", "requirements", "skills_required")) {
+            values.put(k, req.param(k, ""));
+        }
+        try {
+            jobs.create(user, values.get("title"), values.get("company"), values.get("description"),
+                    Lists.linesToJson(values.get("requirements")), Lists.csvToJson(values.get("skills_required")),
+                    values.get("location"), values.get("salary_range"));
+            return Flash.ok("/dashboard", "Vaga publicada com sucesso! 🎉");
+        } catch (ApiException e) {
+            return Response.html(e.status(), Views.postJob(req, values, e.getMessage()));
+        }
+    }
+
+    private Response dashboard(Request req) {
+        User user = req.requireUser();
+        if (user.isRecruiter()) {
+            return Response.html(Views.recruiterDashboard(req, analytics.recruiter(user), interviews.mine(user)));
+        }
+        return Response.html(Views.candidateDashboard(req, resumes.listMine(user), applications.mine(user), interviews.mine(user)));
+    }
+
+    private Response createResume(Request req) {
+        User user = req.requireCandidate();
+        Map<String, String> values = new HashMap<>();
+        for (String k : List.of("title", "skills", "experience", "education")) {
+            values.put(k, req.param(k, ""));
+        }
+        Request.FilePart file = req.file("file");
+        try {
+            resumes.create(user, values.get("title"), Lists.csvToJson(values.get("skills")),
+                    Lists.linesToJson(values.get("experience")), Lists.linesToJson(values.get("education")),
+                    file == null ? null : file.fileName(), file == null ? null : file.content());
+            return Flash.ok("/resume", "Currículo salvo com sucesso!");
+        } catch (ApiException e) {
+            return Response.html(e.status(), Views.resumes(req, resumes.listMine(user), values, e.getMessage()));
+        }
+    }
+
+    private Response applicationsPage(Request req) {
+        User user = req.requireUser();
+        if (user.isCandidate()) {
+            return Response.html(Views.candidateApplications(req, applications.mine(user)));
+        }
+        List<Job> mine = jobs.listOfRecruiter(user);
+        Integer wanted = req.intParam("jobId");
+        Job current = null;
+        if (wanted != null) {
+            current = mine.stream().filter(j -> j.id() == wanted).findFirst()
+                    .orElseThrow(() -> ApiException.forbidden("Not authorized to view these applications"));
+        } else if (!mine.isEmpty()) {
+            current = mine.stream().filter(Job::active).findFirst().orElse(mine.get(0));
+        }
+        List<JobApplication> apps = current == null ? List.of() : applications.forJob(current.id(), user);
+        Map<Integer, List<InterviewView>> byApplication = interviews.mine(user).stream()
+                .collect(Collectors.groupingBy(iv -> iv.interview().applicationId()));
+        return Response.html(Views.recruiterApplications(req, mine, current, apps, byApplication, cfg.notificationTz()));
+    }
+
+    private Response scheduleInterview(Request req) {
+        User user = req.requireRecruiter();
+        Integer applicationId = req.intParam("application_id");
+        if (applicationId == null) {
+            throw ApiException.unprocessable("application_id: Input should be greater than 0");
+        }
+        interviews.schedule(user, applicationId, parseWhen(req.param("scheduled_at", "")),
+                req.param("location"), req.param("notes"));
+        return Flash.ok(back(req, "/applications"), "Entrevista agendada com sucesso!");
+    }
+
+    private static java.time.Instant parseWhen(String text) {
+        try {
+            LocalDateTime local = LocalDateTime.parse(text.strip(), DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+            return local.atZone(Format.zone()).toInstant();
+        } catch (DateTimeParseException e) {
+            throw ApiException.unprocessable("scheduled_at: data/hora inválida");
+        }
+    }
+
+    private Response chatPage(Request req) {
+        User user = req.requireUser();
+        int id = req.pathInt("id");
+        chat.participantConversation(id, user.id());
+        List<ConversationView> list = chat.list(user);
+        ConversationView current = list.stream().filter(c -> c.id() == id).findFirst().orElse(null);
+        return Response.html(Views.chat(req, list, current));
+    }
+
+    // ------------------------------------------------------------------ utilidades
+
+    private int tokenSeconds() { return cfg.tokenMinutes() * 60; }
+
+    /** Volta para a página de origem (mesmo host) ou para o padrão. */
+    private static String back(Request req, String fallback) {
+        String ref = req.headers.get("referer");
+        String host = req.headers.get("host");
+        if (ref != null && host != null) {
+            try {
+                java.net.URI u = java.net.URI.create(ref);
+                if (host.equalsIgnoreCase(u.getAuthority())) {
+                    return u.getRawPath() + (u.getRawQuery() != null ? "?" + u.getRawQuery() : "");
+                }
+            } catch (IllegalArgumentException ignored) {
+                // usa o padrão
+            }
+        }
+        return fallback;
+    }
+}

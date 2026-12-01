@@ -1,0 +1,336 @@
+package sva.db;
+
+import static sva.db.Db.dbl;
+import static sva.db.Db.instant;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import sva.db.Db.RowMapper;
+import sva.db.Model.*;
+
+/** Todas as consultas SQL da aplicação (um único ponto de acesso ao banco). */
+public final class Store {
+
+    private final Db db;
+
+    public Store(Db db) {
+        this.db = db;
+    }
+
+    public Db db() { return db; }
+
+    // ------------------------------------------------------------------ mapeadores
+
+    private static final RowMapper<User> USER = rs -> new User(rs.getInt("id"), rs.getString("email"),
+            rs.getString("username"), rs.getString("hashed_password"), rs.getString("full_name"),
+            rs.getString("user_type"), rs.getBoolean("is_active"), instant(rs, "created_at"));
+
+    private static final RowMapper<Job> JOB = rs -> new Job(rs.getInt("id"), rs.getInt("recruiter_id"),
+            rs.getString("title"), rs.getString("company"), rs.getString("description"), rs.getString("requirements"),
+            rs.getString("skills_required"), rs.getString("location"), rs.getString("salary_range"),
+            rs.getBoolean("is_active"), instant(rs, "created_at"));
+
+    private static final RowMapper<Resume> RESUME = rs -> new Resume(rs.getInt("id"), rs.getInt("user_id"),
+            rs.getString("title"), rs.getString("skills"), rs.getString("experience"), rs.getString("education"),
+            rs.getString("raw_text"), rs.getString("file_url"), rs.getString("file_name"), instant(rs, "created_at"));
+
+    private static Application app(ResultSet rs) throws SQLException {
+        return new Application(rs.getInt("id"), rs.getInt("job_id"), rs.getInt("candidate_id"), rs.getInt("resume_id"),
+                rs.getString("status"), dbl(rs, "compatibility_score"), instant(rs, "applied_at"));
+    }
+
+    private static final RowMapper<Application> APPLICATION = Store::app;
+
+    private static Interview interview(ResultSet rs) throws SQLException {
+        return new Interview(rs.getInt("id"), rs.getInt("application_id"), rs.getInt("job_id"),
+                rs.getInt("candidate_id"), rs.getInt("recruiter_id"), instant(rs, "scheduled_at"),
+                rs.getString("location"), rs.getString("notes"), rs.getString("status"), instant(rs, "created_at"));
+    }
+
+    private static final RowMapper<Interview> INTERVIEW = Store::interview;
+
+    private static final RowMapper<Conversation> CONVERSATION = rs -> new Conversation(rs.getInt("id"),
+            rs.getInt("job_id"), rs.getInt("candidate_id"), rs.getInt("recruiter_id"), instant(rs, "created_at"));
+
+    private static final RowMapper<Message> MESSAGE = rs -> new Message(rs.getInt("id"), rs.getInt("conversation_id"),
+            rs.getInt("sender_id"), rs.getString("message"), rs.getBoolean("is_read"), instant(rs, "created_at"));
+
+    // ------------------------------------------------------------------ users
+
+    public Optional<User> userById(int id) {
+        return db.queryOne("select * from users where id = ?", USER, id);
+    }
+
+    public Optional<User> userByUsername(String username) {
+        return db.queryOne("select * from users where username = ?", USER, username);
+    }
+
+    public boolean userExists(String email, String username) {
+        return db.queryOne("select 1 from users where email = ? or username = ?", rs -> 1, email, username).isPresent();
+    }
+
+    public User insertUser(String email, String username, String hash, String fullName, String type) {
+        return db.queryOne("""
+                insert into users (email, username, hashed_password, full_name, user_type)
+                values (?, ?, ?, ?, ?) returning *""", USER, email, username, hash, fullName, type).orElseThrow();
+    }
+
+    // ------------------------------------------------------------------ jobs
+
+    public Job insertJob(int recruiterId, String title, String company, String description, String requirements,
+                         String skills, String location, String salary) {
+        return db.queryOne("""
+                insert into jobs (recruiter_id, title, company, description, requirements, skills_required,
+                                  location, salary_range, is_active)
+                values (?, ?, ?, ?, ?, ?, ?, ?, true) returning *""", JOB,
+                recruiterId, title, company, description, requirements, skills, location, salary).orElseThrow();
+    }
+
+    public List<Job> jobs(boolean activeOnly, int limit) {
+        return db.query("select * from jobs " + (activeOnly ? "where is_active = true " : "") + "order by id limit ?",
+                JOB, limit);
+    }
+
+    public List<Job> jobsOfRecruiter(int recruiterId) {
+        return db.query("select * from jobs where recruiter_id = ? order by id", JOB, recruiterId);
+    }
+
+    public Optional<Job> job(int id) {
+        return db.queryOne("select * from jobs where id = ?", JOB, id);
+    }
+
+    public void setJobActive(int id, boolean active) {
+        db.update("update jobs set is_active = ? where id = ?", active, id);
+    }
+
+    // ------------------------------------------------------------------ resumes
+
+    public Resume insertResume(int userId, String title, String skills, String experience, String education,
+                               String rawText, String fileUrl, String fileName) {
+        return db.queryOne("""
+                insert into resumes (user_id, title, skills, experience, education, raw_text, file_url, file_name)
+                values (?, ?, ?, ?, ?, ?, ?, ?) returning *""", RESUME,
+                userId, title, skills, experience, education, rawText, fileUrl, fileName).orElseThrow();
+    }
+
+    public List<Resume> resumesOfUser(int userId) {
+        return db.query("select * from resumes where user_id = ? order by id", RESUME, userId);
+    }
+
+    public Optional<Resume> resume(int id) {
+        return db.queryOne("select * from resumes where id = ?", RESUME, id);
+    }
+
+    public Optional<Resume> resumeOfUser(int id, int userId) {
+        return db.queryOne("select * from resumes where id = ? and user_id = ?", RESUME, id, userId);
+    }
+
+    public void deleteResume(int id) {
+        db.update("delete from resumes where id = ?", id);
+    }
+
+    public boolean resumeUsedInApplications(int resumeId) {
+        return db.queryOne("select 1 from applications where resume_id = ? limit 1", rs -> 1, resumeId).isPresent();
+    }
+
+    public boolean resumeUsedInRecruiterJob(int resumeId, int recruiterId) {
+        return db.queryOne("""
+                select 1 from applications a join jobs j on j.id = a.job_id
+                 where a.resume_id = ? and j.recruiter_id = ? limit 1""", rs -> 1, resumeId, recruiterId).isPresent();
+    }
+
+    // ------------------------------------------------------------------ applications
+
+    public boolean applicationExists(int jobId, int candidateId) {
+        return db.queryOne("select 1 from applications where job_id = ? and candidate_id = ?", rs -> 1,
+                jobId, candidateId).isPresent();
+    }
+
+    public Application insertApplication(int jobId, int candidateId, int resumeId, double score) {
+        return db.queryOne("""
+                insert into applications (job_id, candidate_id, resume_id, status, compatibility_score)
+                values (?, ?, ?, 'pending', ?) returning *""", APPLICATION, jobId, candidateId, resumeId, score)
+                .orElseThrow();
+    }
+
+    public Optional<Application> application(int id) {
+        return db.queryOne("select * from applications where id = ?", APPLICATION, id);
+    }
+
+    public void setApplicationStatus(int id, String status) {
+        db.update("update applications set status = ? where id = ?", status, id);
+    }
+
+    public List<MyApplication> applicationsOfCandidate(int candidateId) {
+        return db.query("""
+                select a.*, j.title as j_title, j.company as j_company, j.location as j_location
+                  from applications a join jobs j on j.id = a.job_id
+                 where a.candidate_id = ? order by a.id""",
+                rs -> new MyApplication(app(rs), rs.getString("j_title"), rs.getString("j_company"),
+                        rs.getString("j_location")), candidateId);
+    }
+
+    public List<JobApplication> applicationsOfJob(int jobId) {
+        return db.query("""
+                select a.*, u.full_name as c_name from applications a
+                  left join users u on u.id = a.candidate_id
+                 where a.job_id = ? order by a.id""",
+                rs -> new JobApplication(app(rs), rs.getString("c_name")), jobId);
+    }
+
+    // ------------------------------------------------------------------ interviews
+
+    public Interview insertInterview(int applicationId, int jobId, int candidateId, int recruiterId, Instant when,
+                                     String location, String notes) {
+        return db.queryOne("""
+                insert into interviews (application_id, job_id, candidate_id, recruiter_id, scheduled_at, location,
+                                        notes, status)
+                values (?, ?, ?, ?, ?, ?, ?, 'scheduled') returning *""", INTERVIEW,
+                applicationId, jobId, candidateId, recruiterId, when, location, notes).orElseThrow();
+    }
+
+    public Optional<Interview> interview(int id) {
+        return db.queryOne("select * from interviews where id = ?", INTERVIEW, id);
+    }
+
+    public void setInterviewStatus(int id, String status) {
+        db.update("update interviews set status = ? where id = ?", status, id);
+    }
+
+    public List<InterviewView> interviewsOf(int userId, boolean recruiter) {
+        return db.query("""
+                select i.*, j.title as j_title, u.full_name as c_name
+                  from interviews i join jobs j on j.id = i.job_id join users u on u.id = i.candidate_id
+                 where i.%s = ? order by i.id""".formatted(recruiter ? "recruiter_id" : "candidate_id"),
+                rs -> new InterviewView(interview(rs), rs.getString("j_title"), rs.getString("c_name")), userId);
+    }
+
+    // ------------------------------------------------------------------ chat
+
+    public Optional<Integer> firstCandidateOfJob(int jobId, Integer candidateFilter) {
+        return candidateFilter == null
+                ? db.queryOne("select candidate_id from applications where job_id = ? order by id limit 1",
+                        rs -> rs.getInt(1), jobId)
+                : db.queryOne("""
+                        select candidate_id from applications where job_id = ? and candidate_id = ?
+                         order by id limit 1""", rs -> rs.getInt(1), jobId, candidateFilter);
+    }
+
+    public Optional<Conversation> conversation(int jobId, int candidateId, int recruiterId) {
+        return db.queryOne("""
+                select * from conversations where job_id = ? and candidate_id = ? and recruiter_id = ?""",
+                CONVERSATION, jobId, candidateId, recruiterId);
+    }
+
+    public Optional<Conversation> conversation(int id) {
+        return db.queryOne("select * from conversations where id = ?", CONVERSATION, id);
+    }
+
+    public Conversation insertConversation(int jobId, int candidateId, int recruiterId) {
+        return db.queryOne("""
+                insert into conversations (job_id, candidate_id, recruiter_id) values (?, ?, ?) returning *""",
+                CONVERSATION, jobId, candidateId, recruiterId).orElseThrow();
+    }
+
+    public List<ConversationView> conversationsOf(int userId, boolean recruiter) {
+        String sql = """
+                select c.id, c.job_id, j.title, c.candidate_id, cu.full_name as cname, c.recruiter_id,
+                       ru.full_name as rname, lm.message, lm.created_at as lm_at, coalesce(un.total, 0) as unread,
+                       c.created_at
+                  from conversations c
+                  join jobs j on j.id = c.job_id
+                  join users cu on cu.id = c.candidate_id
+                  join users ru on ru.id = c.recruiter_id
+                  left join (select distinct on (conversation_id) conversation_id, message, created_at
+                               from messages order by conversation_id, created_at desc, id desc) lm
+                         on lm.conversation_id = c.id
+                  left join (select conversation_id, count(*) as total from messages
+                              where sender_id <> ? and is_read = false group by conversation_id) un
+                         on un.conversation_id = c.id
+                 where c.%s = ?
+                 order by coalesce(lm.created_at, c.created_at) desc, c.id desc
+                """.formatted(recruiter ? "recruiter_id" : "candidate_id");
+        return db.query(sql, rs -> new ConversationView(rs.getInt("id"), rs.getInt("job_id"), rs.getString("title"),
+                rs.getInt("candidate_id"), rs.getString("cname"), rs.getInt("recruiter_id"), rs.getString("rname"),
+                rs.getString("message"), instant(rs, "lm_at"), rs.getLong("unread"), instant(rs, "created_at")),
+                userId, userId);
+    }
+
+    public int markRead(int conversationId, int userId) {
+        return db.update("""
+                update messages set is_read = true
+                 where conversation_id = ? and sender_id <> ? and is_read = false""", conversationId, userId);
+    }
+
+    public List<Message> messages(int conversationId) {
+        return db.query("select * from messages where conversation_id = ? order by created_at, id", MESSAGE,
+                conversationId);
+    }
+
+    public Message insertMessage(int conversationId, int senderId, String text) {
+        return db.queryOne("""
+                insert into messages (conversation_id, sender_id, message, is_read) values (?, ?, ?, false)
+                returning *""", MESSAGE, conversationId, senderId, text).orElseThrow();
+    }
+
+    public long unreadCount(int userId) {
+        return db.queryOne("""
+                select count(*) from messages m join conversations c on c.id = m.conversation_id
+                 where m.is_read = false and m.sender_id <> ? and (c.candidate_id = ? or c.recruiter_id = ?)""",
+                rs -> rs.getLong(1), userId, userId, userId).orElse(0L);
+    }
+
+    // ------------------------------------------------------------------ analytics
+
+    public List<JobSummary> jobSummaries(int recruiterId) {
+        return db.query("""
+                select j.id, j.title, j.company, j.is_active, count(a.id) as n,
+                       coalesce(avg(coalesce(a.compatibility_score, 0)), 0) as avg_score
+                  from jobs j left join applications a on a.job_id = j.id
+                 where j.recruiter_id = ?
+                 group by j.id, j.title, j.company, j.is_active
+                 order by count(a.id) desc, j.id""",
+                rs -> new JobSummary(rs.getInt("id"), rs.getString("title"), rs.getString("company"),
+                        rs.getBoolean("is_active"), rs.getInt("n"), rs.getDouble("avg_score")), recruiterId);
+    }
+
+    public java.util.Map<String, Integer> statusCounts(int recruiterId) {
+        java.util.Map<String, Integer> map = new java.util.HashMap<>();
+        db.query("""
+                select a.status, count(*) as n from applications a join jobs j on j.id = a.job_id
+                 where j.recruiter_id = ? group by a.status""",
+                rs -> map.put(rs.getString("status"), rs.getInt("n")), recruiterId);
+        return map;
+    }
+
+    public Double averageScore(int recruiterId) {
+        return db.queryOne("""
+                select avg(a.compatibility_score) as avg_score from applications a join jobs j on j.id = a.job_id
+                 where j.recruiter_id = ?""", rs -> dbl(rs, "avg_score"), recruiterId).orElse(null);
+    }
+
+    public List<Instant> applicationDatesSince(int recruiterId, Instant since) {
+        return db.query("""
+                select a.applied_at from applications a join jobs j on j.id = a.job_id
+                 where j.recruiter_id = ? and a.applied_at >= ?""", rs -> instant(rs, "applied_at"),
+                recruiterId, since);
+    }
+
+    public List<TopCandidate> topCandidates(int recruiterId, int limit) {
+        return db.query("""
+                select a.id, u.full_name, j.title, a.job_id, a.status, a.candidate_id,
+                       coalesce(a.compatibility_score, 0) as score
+                  from applications a join jobs j on j.id = a.job_id left join users u on u.id = a.candidate_id
+                 where j.recruiter_id = ?
+                 order by coalesce(a.compatibility_score, 0) desc, a.id limit ?""",
+                rs -> {
+                    String name = rs.getString("full_name");
+                    return new TopCandidate(rs.getInt("id"),
+                            name != null && !name.isEmpty() ? name : "Candidato #" + rs.getInt("candidate_id"),
+                            rs.getString("title"), rs.getInt("job_id"), rs.getString("status"), rs.getDouble("score"));
+                }, recruiterId, limit);
+    }
+}

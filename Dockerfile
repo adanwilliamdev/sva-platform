@@ -1,0 +1,17 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY pom.xml .
+RUN mvn -q -B dependency:go-offline
+COPY src ./src
+RUN mvn -q -B -DskipTests package
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system --create-home sva
+WORKDIR /app
+COPY --from=build /src/target/sva.jar app.jar
+RUN mkdir -p /app/uploads && chown -R sva /app
+USER sva
+ENV PORT=8080 UPLOAD_DIR=/app/uploads
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --retries=5 CMD wget -qO- http://localhost:8080/health || exit 1
+ENTRYPOINT ["java", "-jar", "app.jar"]
