@@ -20,7 +20,7 @@
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
-      <version>42.7.4</version>
+      <version>42.7.15</version>
     </dependency>
     <!-- Extração de texto de PDF (DOCX é lido só com o JDK). -->
     <dependency>
