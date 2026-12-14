@@ -1,0 +1,6 @@
+target/
+.git/
+.github/
+uploads/
+.env
+*.md
