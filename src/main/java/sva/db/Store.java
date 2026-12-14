@@ -105,15 +105,25 @@ public final class Store {
         return "%" + s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
+    // O text block perde a indentação inicial, então o espaço antes do WHERE precisa vir daqui
+    // (sem ele o SQL vira "from jobswhere" e /jobs responde 500).
+    static String searchSql() {
+        return "select * from jobs " + JOB_FILTER + " order by created_at desc, id desc limit ? offset ?";
+    }
+
+    static String countSql() {
+        return "select count(*) from jobs " + JOB_FILTER;
+    }
+
     public List<Job> searchJobs(String q, String location, int limit, int offset) {
         String pq = likePattern(q);
-        return db.query("select * from jobs" + JOB_FILTER + " order by created_at desc, id desc limit ? offset ?", JOB,
+        return db.query(searchSql(), JOB,
                 q, pq, pq, pq, pq, location, likePattern(location), limit, offset);
     }
 
     public int countJobs(String q, String location) {
         String pq = likePattern(q);
-        return db.queryOne("select count(*) from jobs" + JOB_FILTER, rs -> rs.getInt(1),
+        return db.queryOne(countSql(), rs -> rs.getInt(1),
                 q, pq, pq, pq, pq, location, likePattern(location)).orElse(0);
     }
 
@@ -127,6 +137,25 @@ public final class Store {
 
     public void setJobActive(int id, boolean active) {
         db.update("update jobs set is_active = ? where id = ?", active, id);
+    }
+
+    public void updateJob(int id, String title, String company, String description, String requirements,
+                          String skills, String location, String salary) {
+        db.update("""
+                update jobs set title = ?, company = ?, description = ?, requirements = ?, skills_required = ?,
+                                location = ?, salary_range = ? where id = ?""",
+                title, company, description, requirements, skills, location, salary, id);
+    }
+
+    /** Números reais da plataforma (vagas ativas, candidatos, recrutadores, candidaturas). */
+    public PlatformStats platformStats() {
+        return db.queryOne("""
+                select (select count(*) from jobs where is_active) as jobs,
+                       (select count(*) from users where user_type = 'candidate') as candidates,
+                       (select count(*) from users where user_type = 'recruiter') as recruiters,
+                       (select count(*) from applications) as applications""",
+                rs -> new PlatformStats(rs.getInt("jobs"), rs.getInt("candidates"), rs.getInt("recruiters"),
+                        rs.getInt("applications"))).orElse(new PlatformStats(0, 0, 0, 0));
     }
 
     // ------------------------------------------------------------------ resumes
