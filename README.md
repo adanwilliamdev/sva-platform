@@ -1,5 +1,9 @@
 # SVA — Sua Vaga Aqui
 
+![CI](https://github.com/adanwilliamdev/sva-platform/actions/workflows/ci.yml/badge.svg)
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![License MIT](https://img.shields.io/badge/license-MIT-blue)
+
 Plataforma de recrutamento que conecta candidatos e recrutadores por meio de um sistema de análise de compatibilidade entre currículos e vagas, utilizando um algoritmo de matching baseado em processamento de texto.
 
 A aplicação é desenvolvida integralmente em **Java 21**, com backend e frontend integrados em uma única aplicação, renderização HTML no servidor e persistência de dados via JDBC.
@@ -47,6 +51,8 @@ java -jar target/sva.jar
 mvn test
 ```
 
+A integração contínua (GitHub Actions) compila, roda os testes, valida a imagem Docker e sobe a aplicação com PostgreSQL para checar as rotas principais.
+
 A suíte de testes contempla o algoritmo de compatibilidade, segurança, endpoints HTTP, renderização de páginas e processamento de arquivos.
 
 ## 🔐 Credenciais de demonstração
@@ -81,6 +87,9 @@ A suíte de testes contempla o algoritmo de compatibilidade, segurança, endpoin
 - Atualização de status das candidaturas.
 - Agendamento de entrevistas.
 - Comunicação com candidatos.
+- Edição de vagas já publicadas.
+- Candidaturas ordenadas por compatibilidade, com filtro por status.
+- Conclusão ou cancelamento de entrevistas.
 - Dashboard com indicadores e gráficos.
 - Notificações e controle de mensagens não lidas.
 
@@ -217,3 +226,7 @@ O projeto demonstra a construção de uma aplicação Java integrada, com foco e
 
 **SVA — Sua Vaga Aqui**  
 *Conectando talentos e oportunidades através da tecnologia.*
+
+## 📄 Licença
+
+Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
