@@ -309,6 +309,22 @@ pre.text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sur
 .compat { display: flex; align-items: flex-start; gap: var(--s-4); }
 .compat > div { min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 
+/* 11b · EXTRAS ----------------------------------------------------------- */
+.monogram { flex: none; width: 2.5rem; height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-md); background: var(--gold-soft); color: var(--gold); border: 1px solid rgba(201, 162, 39, .25); font-family: var(--display); font-size: var(--fs-lg); }
+.card-head > .monogram + .card-heading { flex: 1; }
+.steps { list-style: none; padding: 0; margin: 0; }
+.step-num { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: var(--fs-sm); }
+.tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.tab { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2rem; padding: 0 var(--s-3); border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font-size: var(--fs-sm); }
+.tab:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
+.tab[aria-current="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); font-weight: 600; }
+.tab-count { font-size: var(--fs-xs); opacity: .8; font-variant-numeric: tabular-nums; }
+.site-footer { border-top: 1px solid var(--line); margin-top: var(--s-6); }
+.site-footer-inner { max-width: var(--container); margin-inline: auto; padding: var(--s-5) var(--gutter); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); color: var(--text-2); font-size: var(--fs-sm); }
+body { display: flex; flex-direction: column; }
+body > main { flex: 1; }
+body.frame { display: block; }
+
 /* 12 · UTILITÁRIOS ------------------------------------------------------- */
 .clamp-1, .clamp-2, .clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .clamp-1 { -webkit-line-clamp: 1; line-clamp: 1; } .clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; } .clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
