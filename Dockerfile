@@ -11,7 +11,7 @@ WORKDIR /app
 COPY --from=build /src/target/sva.jar app.jar
 RUN mkdir -p /app/uploads && chown -R sva /app
 USER sva
-ENV PORT=8080 UPLOAD_DIR=/app/uploads
+ENV PORT=8080 UPLOAD_DIR=/app/uploads JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 CMD wget -qO- http://localhost:8080/health || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar"]
