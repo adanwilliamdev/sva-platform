@@ -30,6 +30,31 @@ public final class JobService {
                 Lists.blankToNull(location), Lists.blankToNull(salary));
     }
 
+    public Job update(int id, User recruiter, String title, String company, String description,
+                      String requirements, String skills, String location, String salary) {
+        Job current = get(id);
+        if (current.recruiterId() != recruiter.id()) {
+            throw ApiException.forbidden("Not authorized");
+        }
+        title = title == null ? "" : title.strip();
+        company = company == null ? "" : company.strip();
+        description = description == null ? "" : description.strip();
+        if (title.isEmpty() || title.length() > 255) {
+            throw ApiException.unprocessable("title: informe de 1 a 255 caracteres");
+        }
+        if (company.isEmpty() || company.length() > 255) {
+            throw ApiException.unprocessable("company: informe de 1 a 255 caracteres");
+        }
+        if (description.isEmpty()) {
+            throw ApiException.unprocessable("description: String should have at least 1 character");
+        }
+        store.updateJob(id, title, company, description, requirements, skills,
+                Lists.blankToNull(location), Lists.blankToNull(salary));
+        return get(id);
+    }
+
+    public sva.db.Model.PlatformStats stats() { return store.platformStats(); }
+
     public static final int PAGE_SIZE = 10;
 
     /** Busca vagas ativas por texto (título, empresa, descrição, habilidades) e local, paginadas. */
