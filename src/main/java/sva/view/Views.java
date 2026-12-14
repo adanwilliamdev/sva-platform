@@ -57,7 +57,10 @@ public final class Views {
             sb.append("<div class=\"nav-user\"><a class=\"btn ghost sm\" href=\"/login\">Entrar</a>")
                     .append("<a class=\"btn sm\" href=\"/register\">Cadastrar</a></div>");
         }
-        sb.append("</div></header>").append(flash(req)).append(body).append("</body></html>");
+        sb.append("</div></header>").append(flash(req)).append(body)
+                .append("<footer class=\"site-footer\"><div class=\"site-footer-inner\"><span>SVA · Sua Vaga Aqui</span>")
+                .append("<span class=\"subtle\">Java 21 · PostgreSQL · HTML renderizado no servidor</span>")
+                .append("<a href=\"https://github.com/adanwilliamdev/sva-platform\" rel=\"noopener\">Código no GitHub</a></div></footer></body></html>");
         return injectCsrf(sb.toString(), req);
     }
 
@@ -238,35 +241,45 @@ public final class Views {
 
     // ================================================================== home / auth
 
-    public static String home(Request req) {
+    public static String home(Request req, PlatformStats ps) {
         boolean logged = req.user() != null;
-        String[][] stats = {{"95%", "precisão", "gold"}, {"70%", "mais rápido", "green"}, {"10k+", "candidatos", "terra"},
-                {"98%", "satisfação", "blue"}};
-        String[][] features = {{"target", "Match Perfeito", "IA analisa currículos e vagas"},
-                {"chart", "Ranking Inteligente", "Candidatos ranqueados por compatibilidade"},
-                {"zap", "Processo Ágil", "Análises automatizadas de currículos"}};
+        String[][] stats = {{String.valueOf(ps.activeJobs()), "vagas ativas", "gold"},
+                {String.valueOf(ps.candidates()), "candidatos", "green"},
+                {String.valueOf(ps.recruiters()), "recrutadores", "terra"},
+                {String.valueOf(ps.applications()), "candidaturas", "blue"}};
+        String[][] features = {{"target", "Compatibilidade explicável", "Score por TF-IDF, similaridade de cosseno e habilidades, com o que casa e o que falta"},
+                {"chart", "Ranking de candidatos", "Candidaturas ordenadas por compatibilidade, com filtro por status"},
+                {"zap", "Processo completo", "Candidatura, análise, entrevista e chat no mesmo lugar"}};
+        String[][] steps = {{"1", "Cadastre seu currículo", "Preencha os campos ou envie um PDF/DOCX; o texto é extraído automaticamente."},
+                {"2", "Veja sua compatibilidade", "Antes de se candidatar, confira o score e as habilidades que faltam."},
+                {"3", "Candidate-se e acompanhe", "Receba atualizações de status, entrevistas e mensagens do recrutador."}};
         StringBuilder sb = new StringBuilder("<section class=\"hero\">")
-                .append("<p class=\"eyebrow\">Recrutamento orientado por inteligência artificial</p>")
+                .append("<p class=\"eyebrow\">Recrutamento com compatibilidade explicável</p>")
                 .append("<h1>Sua Vaga Aqui, <em>com precisão</em></h1>")
-                .append("<p class=\"hero-lead\">Conectamos talentos às melhores oportunidades usando inteligência artificial.</p>");
+                .append("<p class=\"hero-lead\">Conectamos candidatos e recrutadores com um motor de matching que mostra o porquê de cada score.</p>");
         if (!logged) {
             sb.append("<div class=\"cluster center\"><a class=\"btn lg\" href=\"/register\">Começar Agora ").append(icon("arrow-right")).append("</a>")
-                    .append("<a class=\"btn outline lg\" href=\"/login\">Já tenho conta</a></div>");
+                    .append("<a class=\"btn outline lg\" href=\"/jobs\">Ver vagas</a></div>");
         } else {
             sb.append("<div class=\"cluster center\"><a class=\"btn lg\" href=\"/dashboard\">Ir para o Dashboard</a></div>");
         }
-        sb.append("</section><section class=\"grid grid-stats uniform\" aria-label=\"Números\">");
-        for (String[] s : stats) {
-            sb.append(stat(s[1], s[0], s[2], null));
+        sb.append("</section><section class=\"grid grid-stats uniform\" aria-label=\"Números da plataforma\">");
+        for (String[] st : stats) {
+            sb.append(stat(st[1], st[0], st[2], null));
         }
         sb.append("</section><div class=\"section-head\"><h2>Por que escolher o SVA?</h2>")
-                .append("<p class=\"muted small\">Tecnologia de ponta para conectar talentos</p></div>")
+                .append("<p class=\"muted small\">Transparência no cálculo, do currículo à entrevista</p></div>")
                 .append("<section class=\"grid grid-features uniform\">");
         for (String[] f : features) {
             sb.append("<div class=\"card feature\"><span class=\"icon-box\">").append(icon(f[0])).append("</span><h2>")
                     .append(e(f[1])).append("</h2><p class=\"muted small\">").append(e(f[2])).append("</p></div>");
         }
-        return page(req, "Início", container(sb.append("</section>").toString()));
+        sb.append("</section><div class=\"section-head\"><h2>Como funciona</h2></div><ol class=\"grid grid-features uniform steps\">");
+        for (String[] st : steps) {
+            sb.append("<li class=\"card feature\"><span class=\"step-num\" aria-hidden=\"true\">").append(st[0]).append("</span><h3>")
+                    .append(e(st[1])).append("</h3><p class=\"muted small\">").append(e(st[2])).append("</p></li>");
+        }
+        return page(req, "Início", container(sb.append("</ol>").toString()));
     }
 
     public static String login(Request req, String username, String error) {
@@ -313,7 +326,8 @@ public final class Views {
                 .append("</form><section class=\"stack\"><p class=\"result-count\">").append(page.total())
                 .append(page.total() == 1 ? " vaga encontrada" : " vagas encontradas").append("</p><div class=\"grid grid-cards uniform\">");
         for (Job job : page.items()) {
-            sb.append("<article class=\"card interactive\"><div class=\"card-head\"><div class=\"card-heading\">")
+            sb.append("<article class=\"card interactive\"><div class=\"card-head\"><span class=\"monogram\" aria-hidden=\"true\">")
+                    .append(e(initial(job.company()))).append("</span><div class=\"card-heading\">")
                     .append("<h2 class=\"card-title clamp-2\"><a class=\"stretched\" href=\"/jobs/").append(job.id()).append("\" title=\"").append(e(job.title())).append("\">")
                     .append(e(job.title())).append("</a></h2><p class=\"card-sub clamp-1\">").append(e(job.company())).append("</p></div>")
                     .append(job.active() ? "<span class=\"badge b-success\">Ativa</span>" : "<span class=\"badge b-danger\">Encerrada</span>")
@@ -422,6 +436,7 @@ public final class Views {
         } else if (user.isRecruiter()) {
             sb.append(job.recruiterId() == user.id()
                     ? "<h2>Candidaturas</h2><a class=\"btn\" href=\"/applications?jobId=" + job.id() + "\">Ver candidaturas desta vaga</a>"
+                    + "<a class=\"btn outline\" href=\"/jobs/" + job.id() + "/edit\">Editar vaga</a>"
                     : "<p class=\"muted\">Você está logado como recrutador.</p>");
         } else if (appliedStatus != null) {
             sb.append("<h2>Sua candidatura</h2><div class=\"cluster between\"><p class=\"strong\">Você já se candidatou a esta vaga.</p>")
@@ -452,6 +467,10 @@ public final class Views {
         return page(req, job.title(), container(sb.toString()));
     }
 
+    private static String initial(String s) {
+        return s == null || s.isBlank() ? "?" : s.strip().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+    }
+
     private static String truncate(String s, int max) {
         if (s == null) {
             return "";
@@ -459,10 +478,32 @@ public final class Views {
         return s.length() <= max ? s : s.substring(0, max).stripTrailing() + "…";
     }
 
+    public static Map<String, String> jobValues(Job j) {
+        Map<String, String> m = new java.util.HashMap<>();
+        m.put("title", j.title());
+        m.put("company", j.company());
+        m.put("location", j.location() == null ? "" : j.location());
+        m.put("salary_range", j.salaryRange() == null ? "" : j.salaryRange());
+        m.put("description", j.description());
+        m.put("requirements", String.join("\n", Lists.parse(j.requirements())));
+        m.put("skills_required", String.join(", ", Lists.parse(j.skillsRequired())));
+        return m;
+    }
+
     public static String postJob(Request req, Map<String, String> v, String error) {
         return page(req, "Publicar vaga", container("medium",
                 pageHead("Publicar Nova Vaga", "Descreva a oportunidade para atrair os melhores candidatos", null)
-                + "<div class=\"card\">" + formError(error) + "<form class=\"form\" method=\"post\" action=\"/post-job\">"
+                + jobForm("/post-job", "Publicar vaga", "/dashboard", v, error)));
+    }
+
+    public static String editJob(Request req, Job job, Map<String, String> v, String error) {
+        return page(req, "Editar vaga", container("medium", backLink("/jobs/" + job.id(), "Voltar à vaga")
+                + pageHead("Editar vaga", "Atualize as informações; os scores já calculados não mudam", null)
+                + jobForm("/jobs/" + job.id() + "/edit", "Salvar alterações", "/jobs/" + job.id(), v, error)));
+    }
+
+    private static String jobForm(String action, String submit, String cancel, Map<String, String> v, String error) {
+        return "<div class=\"card\">" + formError(error) + "<form class=\"form\" method=\"post\" action=\"" + e(action) + "\">"
                 + field("Título", "title", input("text", "title", v.get("title"), "Ex.: Desenvolvedor Java Pleno", true), null)
                 + field("Empresa", "company", input("text", "company", v.get("company"), "Nome da empresa", true), null)
                 + "<div class=\"grid grid-fields\">"
@@ -471,10 +512,10 @@ public final class Views {
                 + "</div>" + field("Descrição", "description", textarea("description", v.get("description"), 6, true), null)
                 + field("Requisitos (um por linha)", "requirements", textarea("requirements", v.get("requirements"), 4, false), null)
                 + field("Habilidades (separadas por vírgula)", "skills_required",
-                        input("text", "skills_required", v.get("skills_required"), "Python, React, SQL, Docker", false),
+                        input("text", "skills_required", v.get("skills_required"), "Java, Spring Boot, SQL, Docker", false),
                         "Usadas no cálculo de compatibilidade com os currículos.")
-                + "<div class=\"form-actions\"><button class=\"btn\" type=\"submit\">Publicar vaga</button>"
-                + "<a class=\"btn outline\" href=\"/dashboard\">Cancelar</a></div></form></div>"));
+                + "<div class=\"form-actions\"><button class=\"btn\" type=\"submit\">" + e(submit) + "</button>"
+                + "<a class=\"btn outline\" href=\"" + e(cancel) + "\">Cancelar</a></div></form></div>";
     }
 
     // ================================================================== currículos
@@ -636,6 +677,7 @@ public final class Views {
                 sb.append(item("<span class=\"strong\">" + e(iv.candidateName()) + "</span> — " + e(iv.jobTitle()),
                         e(Format.dateTime(iv.interview().scheduledAt())) + (has(iv.interview().location()) ? " • " + e(iv.interview().location()) : ""),
                         Format.interviewBadge(iv.interview().status())
+                                + postButton("/interviews/" + iv.interview().id() + "/complete", "Realizada", "secondary sm")
                                 + postButton("/interviews/" + iv.interview().id() + "/cancel", "Cancelar", "outline sm")));
             }
             sb.append("</ul></section>");
@@ -711,6 +753,7 @@ public final class Views {
     }
 
     public static String recruiterApplications(Request req, List<Job> jobs, Job current, List<JobApplication> apps,
+                                               List<JobApplication> all, String statusFilter,
                                                Map<Integer, List<InterviewView>> interviewsByApplication,
                                                Map<Integer, MatchResult> matches, String zoneLabel) {
         StringBuilder actions = new StringBuilder();
@@ -728,7 +771,10 @@ public final class Views {
                     : postButton("/jobs/" + current.id() + "/reopen", "Reabrir vaga", "outline"));
         }
         StringBuilder sb = new StringBuilder(pageHead("Candidaturas" + (current != null ? " - " + current.title() : ""),
-                apps.size() + " candidatura(s) encontrada(s)", actions.toString()));
+                apps.size() + " candidatura(s) encontrada(s) · ordenadas por compatibilidade", actions.toString()));
+        if (current != null && !all.isEmpty()) {
+            sb.append(statusTabs(current.id(), all, statusFilter));
+        }
         if (apps.isEmpty()) {
             sb.append(empty("briefcase", "Nenhuma candidatura encontrada",
                     current == null ? "Você ainda não publicou nenhuma vaga." : "Esta vaga ainda não recebeu candidaturas.",
@@ -750,7 +796,8 @@ public final class Views {
                     for (InterviewView iv : ivs) {
                         String end = Format.interviewBadge(iv.interview().status());
                         if ("scheduled".equals(iv.interview().status())) {
-                            end += postButton("/interviews/" + iv.interview().id() + "/cancel", "Cancelar", "outline sm");
+                            end += postButton("/interviews/" + iv.interview().id() + "/complete", "Realizada", "secondary sm")
+                                    + postButton("/interviews/" + iv.interview().id() + "/cancel", "Cancelar", "outline sm");
                         }
                         sb.append(item("<span class=\"meta-item\">" + icon("calendar") + "<span>" + e(Format.dateTime(iv.interview().scheduledAt())) + "</span></span>",
                                 has(iv.interview().location()) ? e(iv.interview().location()) : null, end));
@@ -786,6 +833,18 @@ public final class Views {
             sb.append("</div></article>");
         }
         return page(req, "Candidaturas", container(sb.append("</div>").toString()));
+    }
+
+    private static String statusTabs(int jobId, List<JobApplication> all, String active) {
+        String[][] tabs = {{"", "Todas"}, {"pending", "Pendentes"}, {"reviewed", "Em análise"}, {"accepted", "Aprovadas"}, {"rejected", "Recusadas"}};
+        StringBuilder sb = new StringBuilder("<nav class=\"tabs\" aria-label=\"Filtrar por status\">");
+        for (String[] t : tabs) {
+            long n = t[0].isEmpty() ? all.size() : all.stream().filter(a -> a.app().status().equals(t[0])).count();
+            sb.append("<a class=\"tab\" href=\"/applications?jobId=").append(jobId).append(t[0].isEmpty() ? "" : "&amp;status=" + t[0]).append("\"")
+                    .append(t[0].equals(active) ? " aria-current=\"true\"" : "").append(">").append(t[1])
+                    .append(" <span class=\"tab-count\">").append(n).append("</span></a>");
+        }
+        return sb.append("</nav>").toString();
     }
 
     // ================================================================== chat
