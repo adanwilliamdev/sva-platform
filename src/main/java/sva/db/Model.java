@@ -69,6 +69,8 @@ public final class Model {
         public boolean hasNext() { return page < pages(); }
     }
 
+    public record PlatformStats(int activeJobs, int candidates, int recruiters, int applications) {}
+
     // --- analytics ---
     public record JobSummary(int jobId, String title, String company, boolean active, int applications, double avgScore) {}
     public record TopCandidate(int applicationId, String candidateName, String jobTitle, int jobId, String status, double score) {}
