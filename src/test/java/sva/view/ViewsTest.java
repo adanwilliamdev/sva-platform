@@ -44,7 +44,7 @@ class ViewsTest {
                 List.of(new JobSummary(1, XSS, XSS, true, 3, 70.5)),
                 List.of(new TopCandidate(1, XSS, XSS, 1, "accepted", 90)));
 
-        clean(Views.home(req(null)));
+        clean(Views.home(req(null), new PlatformStats(3, 2, 1, 5)));
         clean(Views.login(req(null), XSS, XSS));
         clean(Views.register(req(null), Map.of("full_name", XSS, "email", XSS), XSS));
         clean(Views.error(req(null), 404, XSS));
@@ -68,8 +68,8 @@ class ViewsTest {
         clean(Views.recruiterDashboard(req(RECRUITER), an, List.of(ivv)));
         clean(Views.candidateApplications(req(CANDIDATE), List.of(new MyApplication(app, XSS, XSS, XSS))));
         clean(Views.recruiterApplications(req(RECRUITER), List.of(job, job), job, List.of(new JobApplication(app, XSS)),
-                Map.of(1, List.of(ivv)), Map.of(1, preview), "America/Sao_Paulo"));
-        clean(Views.recruiterApplications(req(RECRUITER), List.of(), null, List.of(), Map.of(), Map.of(), "UTC"));
+                List.of(new JobApplication(app, XSS)), "", Map.of(1, List.of(ivv)), Map.of(1, preview), "America/Sao_Paulo"));
+        clean(Views.recruiterApplications(req(RECRUITER), List.of(), null, List.of(), List.of(), "", Map.of(), Map.of(), "UTC"));
         clean(Views.chat(req(CANDIDATE), List.of(conv), conv));
         clean(Views.chat(req(RECRUITER), List.of(), null));
         String msgs = Views.chatMessages(req(CANDIDATE), List.of(new Message(1, 1, 2, XSS, false, Instant.now())), 2);
@@ -89,5 +89,11 @@ class ViewsTest {
         assertTrue(posts == tokens, "todo POST precisa do token (" + posts + " vs " + tokens + ")");
         assertFalse(Views.jobs(req(CANDIDATE), new Page<>(List.of(), 0, 1, 10, "", ""), List.of(), Set.of())
                 .contains("method=\"get\"><input type=\"hidden\" name=\"_csrf\""), "GET não recebe token");
+    }
+
+    @Test
+    void editJobAndFilterTabsAreEscaped() {
+        Job job = new Job(1, 1, XSS, XSS, XSS, "[\"a\"]", "[\"Java\"]", XSS, XSS, true, Instant.now());
+        clean(Views.editJob(req(RECRUITER), job, Views.jobValues(job), XSS));
     }
 }
