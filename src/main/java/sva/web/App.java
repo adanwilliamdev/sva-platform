@@ -47,7 +47,7 @@ public final class App {
 
     public Router routes() {
         Router r = new Router();
-        r.get("/", req -> Response.html(Views.home(req)));
+        r.get("/", req -> Response.html(Views.home(req, safeStats())));
         r.get("/health", this::health);
 
         r.get("/login", req -> req.user() != null ? Response.redirect("/dashboard") : Response.html(Views.login(req, "", null)));
@@ -67,6 +67,15 @@ public final class App {
             return Response.html(Views.postJob(req, Map.of(), null));
         });
         r.post("/post-job", this::postJob);
+        r.get("/jobs/{id}/edit", req -> {
+            User user = req.requireRecruiter();
+            Job job = jobs.get(req.pathInt("id"));
+            if (job.recruiterId() != user.id()) {
+                throw ApiException.forbidden("Not authorized");
+            }
+            return Response.html(Views.editJob(req, job, Views.jobValues(job), null));
+        });
+        r.post("/jobs/{id}/edit", this::editJob);
 
         r.get("/dashboard", this::dashboard);
 
@@ -95,6 +104,10 @@ public final class App {
         });
 
         r.post("/interviews", this::scheduleInterview);
+        r.post("/interviews/{id}/complete", req -> {
+            interviews.complete(req.pathInt("id"), req.requireRecruiter());
+            return Flash.ok(back(req, "/dashboard"), "Entrevista marcada como realizada");
+        });
         r.post("/interviews/{id}/cancel", req -> {
             interviews.cancel(req.pathInt("id"), req.requireRecruiter());
             return Flash.ok(back(req, "/dashboard"), "Entrevista cancelada");
@@ -127,6 +140,15 @@ public final class App {
     }
 
     // ------------------------------------------------------------------ handlers
+
+    /** A página inicial continua abrindo mesmo se o banco estiver fora (mostra zeros). */
+    private PlatformStats safeStats() {
+        try {
+            return jobs.stats();
+        } catch (RuntimeException e) {
+            return new PlatformStats(0, 0, 0, 0);
+        }
+    }
 
     private Response health(Request req) {
         boolean db = store.db().ping();
@@ -222,6 +244,26 @@ public final class App {
         }
     }
 
+    private Response editJob(Request req) {
+        User user = req.requireRecruiter();
+        int id = req.pathInt("id");
+        Map<String, String> values = new HashMap<>();
+        for (String k : List.of("title", "company", "location", "salary_range", "description", "requirements", "skills_required")) {
+            values.put(k, req.param(k, ""));
+        }
+        try {
+            jobs.update(id, user, values.get("title"), values.get("company"), values.get("description"),
+                    Lists.linesToJson(values.get("requirements")), Lists.csvToJson(values.get("skills_required")),
+                    values.get("location"), values.get("salary_range"));
+            return Flash.ok("/jobs/" + id, "Vaga atualizada com sucesso!");
+        } catch (ApiException e) {
+            if (e.status() == 422) {
+                return Response.html(e.status(), Views.editJob(req, jobs.get(id), values, e.getMessage()));
+            }
+            throw e;
+        }
+    }
+
     private Response dashboard(Request req) {
         User user = req.requireUser();
         if (user.isRecruiter()) {
@@ -261,7 +303,12 @@ public final class App {
         } else if (!mine.isEmpty()) {
             current = mine.stream().filter(Job::active).findFirst().orElse(mine.get(0));
         }
-        List<JobApplication> apps = current == null ? List.of() : applications.forJob(current.id(), user);
+        String statusFilter = req.param("status", "");
+        List<JobApplication> all = current == null ? List.of() : applications.forJob(current.id(), user);
+        List<JobApplication> apps = all.stream()
+                .filter(ja -> statusFilter.isEmpty() || ja.app().status().equals(statusFilter))
+                .sorted(java.util.Comparator.comparingDouble((JobApplication ja) -> ja.app().scoreOrZero()).reversed())
+                .toList();
         Map<Integer, List<InterviewView>> byApplication = interviews.mine(user).stream()
                 .collect(Collectors.groupingBy(iv -> iv.interview().applicationId()));
         Map<Integer, sva.matcher.AiMatcher.MatchResult> matches = new HashMap<>();
@@ -269,7 +316,7 @@ public final class App {
             store.resume(ja.app().resumeId()).ifPresent(r -> matches.put(ja.app().id(), MatchService.compute(r, mine.stream()
                     .filter(j -> j.id() == ja.app().jobId()).findFirst().orElseThrow())));
         }
-        return Response.html(Views.recruiterApplications(req, mine, current, apps, byApplication, matches, cfg.notificationTz()));
+        return Response.html(Views.recruiterApplications(req, mine, current, apps, all, statusFilter, byApplication, matches, cfg.notificationTz()));
     }
 
     private Response scheduleInterview(Request req) {
