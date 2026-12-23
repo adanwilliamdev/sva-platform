@@ -2,231 +2,162 @@
 
 ![CI](https://github.com/adanwilliamdev/sva-platform/actions/workflows/ci.yml/badge.svg)
 ![Java 21](https://img.shields.io/badge/Java-21-orange)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
-Plataforma de recrutamento que conecta candidatos e recrutadores por meio de um sistema de análise de compatibilidade entre currículos e vagas, utilizando um algoritmo de matching baseado em processamento de texto.
+Plataforma de recrutamento que conecta candidatos e recrutadores com **compatibilidade explicável** entre currículos e vagas: cada score mostra quais habilidades foram atendidas e quais faltam.
 
-A aplicação é desenvolvida integralmente em **Java 21**, com backend e frontend integrados em uma única aplicação, renderização HTML no servidor e persistência de dados via JDBC.
+Escrita em **Java 21**, sem framework web: backend, HTML renderizado no servidor e persistência via JDBC em uma única aplicação.
 
-## 🚀 Executando o projeto
+![Página inicial](docs/screenshots/01-inicio.png)
+
+## Sumário
+
+- [Telas](#telas)
+- [Como executar](#como-executar)
+- [Funcionalidades](#funcionalidades)
+- [Motor de compatibilidade](#motor-de-compatibilidade)
+- [Segurança](#segurança)
+- [Arquitetura](#arquitetura)
+- [Testes](#testes)
+
+## Telas
+
+| Vagas disponíveis | Compatibilidade antes da candidatura |
+|---|---|
+| ![Vagas](docs/screenshots/02-vagas.png) | ![Compatibilidade](docs/screenshots/04-compatibilidade.png) |
+
+| Currículos | Candidaturas ordenadas por score |
+|---|---|
+| ![Currículos](docs/screenshots/03-curriculos.png) | ![Candidaturas](docs/screenshots/05-candidaturas.png) |
+
+| Painel do recrutador | Mensagens |
+|---|---|
+| ![Painel](docs/screenshots/06-painel-recrutador.png) | ![Chat](docs/screenshots/07-chat.png) |
+
+## Como executar
 
 ### Docker
 
 ```bash
-docker compose up --build
+RUN_SEED=true docker compose up --build
 ```
 
-Após iniciar, acesse:
-
-**http://localhost:8080**
-
-O ambiente de demonstração é inicializado automaticamente quando `RUN_SEED=true`.
+Acesse <http://localhost:8080>. `RUN_SEED=true` cria os dados de demonstração.
 
 ### Execução local
 
-**Requisitos:**
-- Java 21
-- Maven
-- PostgreSQL
-
-Configure as variáveis de ambiente:
+Requisitos: Java 21, Maven e PostgreSQL.
 
 ```bash
 export DB_URL=jdbc:postgresql://localhost:5432/sva_db
 export DB_USER=sva_user
 export DB_PASSWORD=sva_password
 export RUN_SEED=true
-```
 
-Compile e execute:
-
-```bash
 mvn package
 java -jar target/sva.jar
 ```
 
-### Testes
+As demais variáveis estão documentadas em [`.env.example`](.env.example).
 
-```bash
-mvn test
-```
-
-A integração contínua (GitHub Actions) compila, roda os testes, valida a imagem Docker e sobe a aplicação com PostgreSQL para checar as rotas principais.
-
-A suíte de testes contempla o algoritmo de compatibilidade, segurança, endpoints HTTP, renderização de páginas e processamento de arquivos.
-
-## 🔐 Credenciais de demonstração
+### Credenciais de demonstração
 
 | Perfil | Usuário | Senha |
 |---|---|---|
 | Recrutador | `recrutador` | `123456` |
 | Candidato | `adan` | `123456` |
 
-## ✨ Funcionalidades
+> Use apenas em ambiente local. Em produção, mantenha `RUN_SEED=false` e defina um `SECRET_KEY` próprio.
 
-### 👤 Candidatos
-- Cadastro e autenticação de usuários.
-- Gerenciamento e upload de currículos.
-- Extração de texto de arquivos PDF e DOCX.
-- Busca e filtros de vagas por título, empresa, habilidades e localização.
-- Paginação dos resultados.
-- Visualização detalhada das oportunidades.
-- Análise de compatibilidade antes da candidatura.
-- Score de compatibilidade entre currículo e vaga.
-- Identificação de habilidades correspondentes e ausentes.
-- Feedback sobre compatibilidade.
-- Acompanhamento das candidaturas.
-- Possibilidade de retirar candidaturas conforme as regras de status.
-- Comunicação com recrutadores.
+## Funcionalidades
 
-### 🏢 Recrutadores
-- Cadastro e gerenciamento de vagas.
-- Visualização e gerenciamento de candidaturas.
-- Análise de compatibilidade dos candidatos.
-- Identificação de habilidades atendidas e requisitos ausentes.
-- Atualização de status das candidaturas.
-- Agendamento de entrevistas.
-- Comunicação com candidatos.
-- Edição de vagas já publicadas.
+**Candidatos**
+
+- Cadastro de currículos, com upload de PDF ou DOCX e extração do texto.
+- Busca paginada de vagas por cargo, empresa, habilidade e local.
+- Prévia de compatibilidade antes de se candidatar.
+- Acompanhamento e retirada de candidaturas.
+- Mensagens com recrutadores.
+
+**Recrutadores**
+
+- Publicação, edição, encerramento e reabertura de vagas.
 - Candidaturas ordenadas por compatibilidade, com filtro por status.
-- Conclusão ou cancelamento de entrevistas.
-- Dashboard com indicadores e gráficos.
-- Notificações e controle de mensagens não lidas.
+- Agendamento, conclusão e cancelamento de entrevistas.
+- Painel com indicadores e gráficos.
+- Mensagens com candidatos.
 
-### 🎯 Motor de compatibilidade
+## Motor de compatibilidade
 
-O sistema utiliza um algoritmo de matching textual que combina diferentes técnicas de análise para calcular a compatibilidade entre currículos e descrições de vagas.
+Roda localmente, sem API externa.
 
-- **TF-IDF:** ponderação da relevância dos termos.
-- **Similaridade por cosseno:** comparação entre representações textuais.
-- **Fuzzy matching:** identificação de correspondências aproximadas entre termos.
-- **Análise de habilidades:** identificação de requisitos atendidos e ausentes.
-- **Score de compatibilidade:** percentual de aderência entre candidato e oportunidade.
+```text
+score = 60% habilidades atendidas + 40% similaridade textual (TF-IDF + cosseno)
+```
 
-A análise é apresentada de forma explicativa, permitindo que candidatos e recrutadores compreendam os fatores que influenciam o resultado.
+Cada habilidade da vaga é procurada no **campo de habilidades** e no **texto extraído do currículo**.
 
-## 🛡️ Segurança
+| Regra | Exemplo | Resultado |
+|---|---|---|
+| Palavras inteiras | "Spring" × "Spring Boot" | casa |
+| Trecho de outra palavra | "Java" × "JavaScript", "SQL" × "NoSQL" | não casa |
+| Sinônimos | "JS" × "JavaScript", "K8s" × "Kubernetes" | casa |
+| Erro de digitação (campo digitado, nomes com 5+ caracteres) | "Pyhton" × "Python" | casa |
+| Nomes curtos no texto | "R$ 4.000", "João R. Silva" × "R" | não casa |
 
-- Autenticação baseada em JWT.
-- Cookies de sessão `HttpOnly` e `SameSite=Lax`.
-- Hash de senhas utilizando PBKDF2-HMAC-SHA256.
-- Proteção CSRF com double-submit cookie e token nos formulários.
-- Validação de `Origin` e `Referer` em requisições POST.
-- Content Security Policy (CSP).
-- Cabeçalhos de segurança HTTP.
-- Rate limiting.
-- Escape de HTML para prevenção de XSS.
-- Controle de acesso baseado em perfil.
-- Renovação deslizante de sessão.
-- Validação de transições de status das candidaturas.
+**Sinônimos:** a tabela fica em [`SkillTerms.java`](src/main/java/sva/matcher/SkillTerms.java). Para incluir um termo, acrescente uma linha.
 
-## 🏗️ Arquitetura
+**Limitações conhecidas**
 
-A aplicação utiliza uma arquitetura organizada por responsabilidades, com servidor HTTP, regras de negócio, persistência e renderização de páginas integrados.
+- A análise é lexical: "não conheço Java" ainda conta como menção a Java.
+- Habilidades que também são palavras comuns (por exemplo, "Redes") podem casar fora do contexto técnico.
+- "R", "C" e "Go" só são reconhecidos no texto em contexto de lista ("Linguagens: R, C e Go"), o que pode deixar passar menções em outras construções.
+- PDFs digitalizados como imagem não têm texto a extrair (não há OCR).
+- O score gravado em uma candidatura reflete o momento do envio.
+
+## Segurança
+
+- Autenticação com JWT em cookie `HttpOnly` e `SameSite=Lax`, com renovação deslizante.
+- Senhas com PBKDF2-HMAC-SHA256.
+- Proteção CSRF (double-submit cookie) e validação de `Origin`/`Referer`.
+- Content Security Policy, cabeçalhos de segurança e escape de HTML.
+- Rate limiting e controle de acesso por perfil.
+
+## Arquitetura
 
 | Pacote | Responsabilidade |
 |---|---|
-| `sva.web` | Servidor HTTP, roteamento, processamento multipart, CSRF, cabeçalhos de segurança, rate limiting e definição de rotas |
-| `sva.view` | Renderização HTML, componentes de páginas, formatação e escape de conteúdo |
-| `sva.service` | Regras de negócio, processamento de currículos, notificações e funcionalidades da aplicação |
-| `sva.db` | Conexão e pool JDBC, persistência, consultas SQL e modelos de dados |
-| `sva.security` | Autenticação, JWT e hashing de senhas |
-| `sva.matcher` | Algoritmo de compatibilidade entre currículos e vagas |
+| `sva.web` | Servidor HTTP, rotas, multipart, CSRF, cabeçalhos e rate limiting |
+| `sva.view` | Renderização HTML, formatação e escape |
+| `sva.service` | Regras de negócio, currículos e notificações |
+| `sva.db` | Pool JDBC, consultas e modelos |
+| `sva.security` | JWT e hash de senhas |
+| `sva.matcher` | Compatibilidade entre currículos e vagas |
 
-### Banco de dados
+O schema (`src/main/resources/schema.sql`) é idempotente e aplicado na inicialização. A saúde da aplicação é exposta em `GET /health`.
 
-O schema é definido em `resources/schema.sql` e aplicado durante a inicialização da aplicação.
+**Dependências de produção:** PostgreSQL JDBC Driver e Apache PDFBox. Testes com JUnit 5.
 
-As instruções de criação utilizam operações idempotentes, permitindo inicialização segura e preservando estruturas existentes.
-
-## 🔄 Regras de negócio
-
-### Fluxo das candidaturas
+### Regras de candidatura
 
 ```text
 PENDING → REVIEWED → ACCEPTED / REJECTED
 ```
 
-- Os status seguem transições controladas.
-- Status finais não podem ser alterados.
+- Uma candidatura pendente também pode ser recusada diretamente.
+- Status finais não mudam.
 - Candidaturas aprovadas ou com entrevista agendada não podem ser retiradas.
-- Entrevistas são permitidas somente para candidaturas elegíveis.
-- A data da entrevista deve ser futura.
+- Entrevistas exigem candidatura elegível e data futura.
 
-### Pré-visualização de compatibilidade
+## Testes
 
-Antes de se candidatar, o usuário pode visualizar:
+```bash
+mvn test
+```
 
-- Score de compatibilidade.
-- Feedback sobre o nível de aderência.
-- Habilidades identificadas na vaga e no currículo.
-- Requisitos atendidos.
-- Habilidades ausentes.
+A integração contínua (GitHub Actions) roda os testes, valida a imagem Docker e sobe a aplicação com PostgreSQL para checar as rotas principais.
 
-## 📄 Processamento de currículos
-
-O sistema permite upload e extração de conteúdo textual de currículos para utilização no mecanismo de compatibilidade.
-
-| Formato | Processamento |
-|---|---|
-| PDF | Extração de texto |
-| DOCX | Leitura e extração do conteúdo XML |
-
-Os arquivos são processados para extrair informações relevantes utilizadas na comparação com os requisitos das vagas.
-
-## 📊 Dashboard e monitoramento
-
-- Indicadores de recrutamento.
-- Gráficos SVG gerados no servidor.
-- Registro de acessos por requisição.
-- Logs contendo método HTTP, caminho, status, duração e IP.
-- Endpoint de saúde da aplicação: `GET /health`.
-
-## 💬 Comunicação
-
-O sistema possui comunicação entre candidatos e recrutadores com:
-
-- Mensagens entre usuários.
-- Indicador de mensagens não lidas.
-- Atualização automática da conversa.
-- Exibição das mensagens mais recentes.
-
-## 📦 Dependências
-
-O projeto utiliza apenas duas dependências principais de produção:
-
-| Biblioteca | Finalidade |
-|---|---|
-| PostgreSQL JDBC Driver | Conectividade com o banco de dados PostgreSQL |
-| Apache PDFBox | Extração de texto de documentos PDF |
-
-Os testes utilizam JUnit.
-
-## 🛠️ Tecnologias
-
-| Tecnologia | Aplicação |
-|---|---|
-| Java 21 | Linguagem e runtime |
-| JDK HttpServer | Servidor HTTP |
-| JDBC | Persistência e consultas SQL |
-| PostgreSQL | Banco de dados relacional |
-| Apache PDFBox | Processamento de arquivos PDF |
-| Maven | Build e gerenciamento de dependências |
-| HTML | Interface da aplicação |
-| SVG | Gráficos renderizados no servidor |
-| Docker | Containerização e execução do ambiente |
-
-## 📌 Objetivo do projeto
-
-O SVA — Sua Vaga Aqui foi desenvolvido para explorar uma plataforma de recrutamento completa, combinando processamento de currículos, análise de compatibilidade, gerenciamento de candidaturas, segurança, persistência relacional e renderização de interfaces.
-
-O projeto demonstra a construção de uma aplicação Java integrada, com foco em organização de código, regras de negócio, segurança, processamento de dados e experiência do usuário.
-
----
-
-**SVA — Sua Vaga Aqui**  
-*Conectando talentos e oportunidades através da tecnologia.*
-
-## 📄 Licença
+## Licença
 
 Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
