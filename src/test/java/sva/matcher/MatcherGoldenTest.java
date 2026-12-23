@@ -12,7 +12,10 @@ import sva.matcher.AiMatcher.JobData;
 import sva.matcher.AiMatcher.MatchResult;
 import sva.matcher.AiMatcher.ResumeData;
 
-/** Paridade com a referência original (Python + scikit-learn + difflib). */
+/**
+ * Valores de referência. A similaridade textual segue a versão original (scikit-learn); o casamento de
+ * habilidades diverge dela de propósito: compara palavras inteiras, ver {@link SkillTerms}.
+ */
 class MatcherGoldenTest {
 
     @SuppressWarnings("unchecked")
