@@ -12,13 +12,13 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Motor de compatibilidade candidato x vaga (porte fiel da versão Python).
+ * Motor de compatibilidade candidato x vaga.
  *
  * <ul>
  *   <li>similaridade textual: TF-IDF (unigramas + bigramas) + cosseno, reproduzindo os defaults do
  *       {@code TfidfVectorizer} do scikit-learn (idf suavizado, tf bruto, norma L2);
- *   <li>habilidades: matching difuso ({@code difflib.SequenceMatcher}) com limiar 0.75, que reconhece
- *       "Spring" ~ "Spring Boot" e pequenos erros de digitação.
+ *   <li>habilidades: palavras inteiras e sinônimos ({@link SkillTerms}), procuradas no campo digitado e no
+ *       texto do currículo; o matching difuso (limiar 0.75) cobre pequenos erros de digitação.
  * </ul>
  *
  * <p>Roda 100% local, sem API externa. Todas as funções são puras e sem estado.
@@ -35,6 +35,9 @@ public final class AiMatcher {
 
     /** Quão parecidas (0-1) duas skills precisam ser para contar como a mesma. */
     public static final double FUZZY_MATCH_THRESHOLD = 0.75;
+
+    /** Abaixo deste tamanho não há comparação difusa: uma letra de diferença muda a tecnologia. */
+    private static final int MIN_FUZZY_LENGTH = 5;
 
     private static final double DBL_EPSILON = 2.220446049250313e-16;
     // Mesmo padrão do scikit-learn: palavras com 2+ caracteres (Unicode).
@@ -142,31 +145,55 @@ public final class AiMatcher {
         return String.valueOf(value);
     }
 
-    /** Similaridade difusa entre dois nomes de skill (0-1). */
+    /**
+     * Similaridade entre dois nomes de skill (0-1).
+     *
+     * <p>1.0 quando são iguais, sinônimos ou um contém o outro em <b>palavras inteiras</b> ("Spring" em
+     * "Spring Boot", mas nunca "Java" em "JavaScript"). Fora isso, a comparação difusa serve apenas para
+     * erros de digitação.
+     */
     public static double skillsSimilar(String a, String b) {
-        String x = a.toLowerCase(Locale.ROOT).strip();
-        String y = b.toLowerCase(Locale.ROOT).strip();
+        List<String> x = SkillTerms.normalize(a);
+        List<String> y = SkillTerms.normalize(b);
         if (x.isEmpty() || y.isEmpty()) {
             return 0.0;
         }
-        if (x.equals(y) || x.contains(y) || y.contains(x)) {
+        if (SkillTerms.containsWords(x, y) || SkillTerms.containsWords(y, x)) {
             return 1.0;
         }
-        return SequenceRatio.ratio(x, y);
+        String left = String.join(" ", x);
+        String right = String.join(" ", y);
+        // Nomes curtos (SQL/NoSQL) ou um dentro do outro (React/Preact) são tecnologias diferentes.
+        if (Math.min(left.length(), right.length()) < MIN_FUZZY_LENGTH
+                || left.contains(right) || right.contains(left)) {
+            return 0.0;
+        }
+        return SequenceRatio.ratio(left, right);
     }
 
     /** Percentual de habilidades da vaga cobertas pelo currículo (com matching difuso) e quais casaram. */
     public static SkillMatch calculateSkillMatch(List<String> resumeSkills, List<String> jobSkills) {
+        return calculateSkillMatch(resumeSkills, "", jobSkills);
+    }
+
+    /**
+     * Como acima, procurando também cada habilidade no texto extraído do currículo (somente palavras
+     * inteiras e sinônimos, sem comparação difusa).
+     */
+    public static SkillMatch calculateSkillMatch(List<String> resumeSkills, String resumeText, List<String> jobSkills) {
         if (jobSkills.isEmpty()) {
             return new SkillMatch(0.0, List.of());
         }
+        List<List<String>> segments = SkillTerms.index(resumeText);
         List<String> matched = new ArrayList<>();
         for (String jobSkill : jobSkills) {
             double best = 0.0;
             for (String resumeSkill : resumeSkills) {
                 best = Math.max(best, skillsSimilar(jobSkill, resumeSkill));
             }
-            if (best >= FUZZY_MATCH_THRESHOLD) {
+            List<String> wanted = SkillTerms.normalize(jobSkill);
+            if (best >= FUZZY_MATCH_THRESHOLD
+                    || segments.stream().anyMatch(s -> SkillTerms.containsWords(s, wanted))) {
                 matched.add(jobSkill);
             }
         }
@@ -271,7 +298,7 @@ public final class AiMatcher {
                 String.join(" ", jobSkills),
                 nullToEmpty(job.requirements()));
 
-        SkillMatch skills = calculateSkillMatch(resumeSkills, jobSkills);
+        SkillMatch skills = calculateSkillMatch(resumeSkills, resume.rawText(), jobSkills);
         double textScore = calculateTextSimilarity(resumeFullText, jobFullText);
 
         double finalScore = round2(Math.min(skills.percent() * 0.6 + textScore * 0.4, 100));
