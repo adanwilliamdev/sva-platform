@@ -34,6 +34,10 @@ public final class Response {
         return new Response(200, contentType, body);
     }
 
+    public static Response json(int status, String body) {
+        return new Response(status, "application/json", body.getBytes(StandardCharsets.UTF_8));
+    }
+
     public static Response redirect(String location) {
         Response r = new Response(303, null, new byte[0]);
         r.header("Location", location);
