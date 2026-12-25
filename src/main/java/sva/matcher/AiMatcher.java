@@ -284,21 +284,22 @@ public final class AiMatcher {
     public static MatchResult calculateCompatibility(ResumeData resume, JobData job) {
         List<String> resumeSkills = parseJsonField(resume.skills());
         List<String> jobSkills = parseJsonField(job.skillsRequired());
-        List<String> resumeExperience = parseJsonField(resume.experience());
-        List<String> resumeEducation = parseJsonField(resume.education());
+        List<String> resumeExperience = parseJsonField(resume.experience()).stream().map(Negation::strip).toList();
+        List<String> resumeEducation = parseJsonField(resume.education()).stream().map(Negation::strip).toList();
+        String resumeRawText = Negation.strip(resume.rawText());
 
         String resumeFullText = String.join(" ",
                 String.join(" ", resumeSkills),
                 String.join(" ", resumeExperience),
                 String.join(" ", resumeEducation),
-                nullToEmpty(resume.rawText()));
+                resumeRawText);
         String jobFullText = String.join(" ",
                 nullToEmpty(job.title()),
                 nullToEmpty(job.description()),
                 String.join(" ", jobSkills),
                 nullToEmpty(job.requirements()));
 
-        SkillMatch skills = calculateSkillMatch(resumeSkills, resume.rawText(), jobSkills);
+        SkillMatch skills = calculateSkillMatch(resumeSkills, resumeRawText, jobSkills);
         double textScore = calculateTextSimilarity(resumeFullText, jobFullText);
 
         double finalScore = round2(Math.min(skills.percent() * 0.6 + textScore * 0.4, 100));
