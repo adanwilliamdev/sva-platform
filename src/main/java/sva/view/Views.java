@@ -804,7 +804,7 @@ public final class Views {
                     }
                     sb.append("</ul>");
                 }
-                if (canSchedule) {
+                if (canSchedule && ivs.stream().noneMatch(iv -> "scheduled".equals(iv.interview().status()))) {
                     sb.append("<details class=\"disclosure\"><summary>Agendar entrevista</summary><form class=\"form\" method=\"post\" action=\"/interviews\">")
                             .append("<input type=\"hidden\" name=\"application_id\" value=\"").append(a.id()).append("\">")
                             .append("<div class=\"grid grid-fields\">")
