@@ -28,6 +28,15 @@ public final class Main {
             db.executeScript(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         }
         Store store = new Store(db);
+        try {
+            store.ensureSingleScheduledInterviewIndex();
+        } catch (RuntimeException e) {
+            if (!Db.isIntegrityViolation(e)) {
+                throw e;
+            }
+            LOG.warning("Há candidaturas com mais de uma entrevista agendada. Cancele as duplicadas e reinicie "
+                    + "para ativar a proteção no banco.");
+        }
         if (cfg.runSeed()) {
             Seeder.run(store);
         }
