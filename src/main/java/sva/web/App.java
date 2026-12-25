@@ -55,7 +55,12 @@ public final class App {
         r.get("/register", req -> req.user() != null ? Response.redirect("/dashboard")
                 : Response.html(Views.register(req, Map.of(), null)));
         r.post("/register", this::register);
-        r.post("/logout", req -> Response.redirect("/").clearCookie(Server.TOKEN_COOKIE));
+        r.post("/logout", req -> {
+            if (req.user() != null) {
+                auth.logout(req.user());
+            }
+            return Response.redirect("/").clearCookie(Server.TOKEN_COOKIE);
+        });
 
         r.get("/jobs", this::jobsPage);
         r.get("/jobs/{id}", this::jobDetail);
@@ -152,8 +157,8 @@ public final class App {
 
     private Response health(Request req) {
         boolean db = store.db().ping();
-        return Response.bytes("application/json", ("{\"status\":\"" + (db ? "ok" : "degraded") + "\",\"database\":\""
-                + (db ? "up" : "down") + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return Response.json(db ? 200 : 503, "{\"status\":\"" + (db ? "ok" : "degraded")
+                + "\",\"database\":\"" + (db ? "up" : "down") + "\"}");
     }
 
     private Response login(Request req) {
