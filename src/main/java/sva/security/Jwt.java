@@ -28,7 +28,7 @@ public final class Jwt {
     public int expireSeconds() { return expireMinutes * 60; }
 
     /** Conteúdo verificado de um token. */
-    public record Claims(String subject, long issuedAt, long expiresAt) {}
+    public record Claims(String subject, int version, long issuedAt, long expiresAt) {}
 
     /** Metade da validade já passou: vale renovar o token (sessão deslizante). */
     public boolean stale(Claims c) {
@@ -36,11 +36,20 @@ public final class Jwt {
     }
 
     public String create(String subject) {
-        return createAt(subject, Instant.now().getEpochSecond());
+        return create(subject, 0);
+    }
+
+    /** {@code version} é a versão de sessão do usuário; o logout a incrementa e invalida o token. */
+    public String create(String subject, int version) {
+        return createAt(subject, version, Instant.now().getEpochSecond());
     }
 
     String createAt(String subject, long now) {
-        String payload = "{\"sub\":\"" + escape(subject) + "\",\"iat\":" + now + ",\"exp\":" + (now + expireSeconds()) + "}";
+        return createAt(subject, 0, now);
+    }
+
+    private String createAt(String subject, int version, long now) {
+        String payload = "{\"sub\":\"" + escape(subject) + "\",\"ver\":" + version + ",\"iat\":" + now + ",\"exp\":" + (now + expireSeconds()) + "}";
         String body = HEADER + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
         return body + "." + B64.encodeToString(sign(body));
     }
@@ -69,7 +78,8 @@ public final class Jwt {
                 return Optional.empty();
             }
             long iat = claims.get("iat") instanceof Number n ? n.longValue() : 0;
-            return Optional.of(new Claims(sub, iat, exp.longValue()));
+            int version = claims.get("ver") instanceof Number v ? v.intValue() : 0;
+            return Optional.of(new Claims(sub, version, iat, exp.longValue()));
         } catch (RuntimeException e) {
             return Optional.empty();
         }
