@@ -73,16 +73,22 @@ public final class AuthService {
         if (!user.active()) {
             throw ApiException.unauthorized("Inactive user");
         }
-        return jwt.create(user.username());
+        return jwt.create(user.username(), user.sessionVersion());
     }
 
     public java.util.Optional<User> userFromToken(String token) {
-        return jwt.verify(token).flatMap(store::userByUsername).filter(User::active);
+        return jwt.claims(token).flatMap(c -> store.userByUsername(c.subject())
+                .filter(u -> u.active() && u.sessionVersion() == c.version()));
     }
 
     /** Novo token se o atual já passou da metade da validade (o chamador garante que o usuário é válido). */
     public java.util.Optional<String> renewal(String token) {
-        return jwt.claims(token).filter(jwt::stale).map(c -> jwt.create(c.subject()));
+        return jwt.claims(token).filter(jwt::stale).map(c -> jwt.create(c.subject(), c.version()));
+    }
+
+    /** Encerra todas as sessões do usuário (em todos os dispositivos). */
+    public void logout(User user) {
+        store.revokeSessions(user.id());
     }
 
     private String dummyHash() {
