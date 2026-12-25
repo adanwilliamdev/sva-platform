@@ -1,9 +1,12 @@
 package sva;
 
 import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -14,6 +17,8 @@ public record Config(
         Path uploadDir, int maxUploadMb, List<String> allowedExtensions,
         Rate loginLimit, Rate defaultLimit,
         boolean notificationsEnabled, String notificationTz, Smtp smtp, boolean runSeed) {
+
+    private static final Logger LOG = Logger.getLogger(Config.class.getName());
 
     public static final String DEFAULT_SECRET = "troque_por_um_segredo_forte_e_unico";
 
@@ -46,13 +51,7 @@ public record Config(
         if (!List.of("development", "test", "production").contains(env)) {
             throw new IllegalStateException("ENVIRONMENT inválido: " + env);
         }
-        String secret = env("SECRET_KEY", DEFAULT_SECRET);
-        if ("production".equals(env) && DEFAULT_SECRET.equals(secret)) {
-            throw new IllegalStateException("SECRET_KEY padrão detectada em produção. Defina um SECRET_KEY forte e único.");
-        }
-        if (secret.length() < 32) {
-            throw new IllegalStateException("SECRET_KEY deve ter pelo menos 32 caracteres (openssl rand -hex 32).");
-        }
+        String secret = resolveSecret(env, env("SECRET_KEY", ""));
         List<String> ext = Arrays.stream(env("ALLOWED_RESUME_EXTENSIONS", ".pdf,.docx").split(","))
                 .map(s -> s.strip().toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty())
                 .map(s -> s.startsWith(".") ? s : "." + s).toList();
@@ -70,6 +69,26 @@ public record Config(
                 new Smtp(env("SMTP_HOST", ""), Integer.parseInt(env("SMTP_PORT", "587")), env("SMTP_USER", ""),
                         env("SMTP_PASSWORD", ""), env("SMTP_FROM", "no-reply@sva-platform.local")),
                 Boolean.parseBoolean(env("RUN_SEED", "false")));
+    }
+
+    /**
+     * O segredo publicado no repositório nunca é usado: quem o conhece forja qualquer sessão. Sem um
+     * SECRET_KEY próprio, produção não sobe; nos demais ambientes é gerado um aleatório a cada início.
+     */
+    static String resolveSecret(String environment, String configured) {
+        if (configured.isEmpty() || DEFAULT_SECRET.equals(configured)) {
+            if ("production".equals(environment)) {
+                throw new IllegalStateException("Defina um SECRET_KEY forte e único (openssl rand -hex 32).");
+            }
+            LOG.warning("SECRET_KEY não definida: usando um segredo aleatório. As sessões caem a cada reinício.");
+            byte[] random = new byte[32];
+            new SecureRandom().nextBytes(random);
+            return HexFormat.of().formatHex(random);
+        }
+        if (configured.length() < 32) {
+            throw new IllegalStateException("SECRET_KEY deve ter pelo menos 32 caracteres (openssl rand -hex 32).");
+        }
+        return configured;
     }
 
     public boolean production() { return "production".equals(environment); }
