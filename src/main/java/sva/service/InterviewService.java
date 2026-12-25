@@ -2,11 +2,16 @@ package sva.service;
 
 import java.time.Instant;
 import java.util.List;
+import sva.db.Db;
 import sva.db.Model;
 import sva.db.Model.*;
 import sva.db.Store;
 
 public final class InterviewService {
+    private static final String ALREADY_SCHEDULED =
+            "Já existe uma entrevista agendada para esta candidatura. Cancele-a para remarcar.";
+    private static final String ALREADY_CLOSED = "Esta entrevista já foi encerrada.";
+
     private final Store store;
     private final Notifier notifier;
 
@@ -31,8 +36,19 @@ public final class InterviewService {
         if (location != null && location.length() > 500) {
             throw ApiException.unprocessable("location: no máximo 500 caracteres");
         }
-        Interview interview = store.insertInterview(application.id(), job.id(), application.candidateId(),
-                recruiter.id(), when, Lists.blankToNull(location), Lists.blankToNull(notes));
+        if (store.hasScheduledInterview(application.id())) {
+            throw ApiException.conflict(ALREADY_SCHEDULED);
+        }
+        Interview interview;
+        try {
+            interview = store.insertInterview(application.id(), job.id(), application.candidateId(),
+                    recruiter.id(), when, Lists.blankToNull(location), Lists.blankToNull(notes));
+        } catch (RuntimeException e) { // agendamentos simultâneos: o índice único decide
+            if (Db.isIntegrityViolation(e)) {
+                throw ApiException.conflict(ALREADY_SCHEDULED);
+            }
+            throw e;
+        }
         store.userById(application.candidateId()).ifPresent(c ->
                 notifier.interviewScheduled(c.email(), job.title(), when, interview.location()));
         return interview;
@@ -45,7 +61,9 @@ public final class InterviewService {
         if (interview.recruiterId() != user.id()) {
             throw ApiException.forbidden("Not authorized");
         }
-        store.setInterviewStatus(id, Model.CANCELLED);
+        if (!store.closeInterview(id, Model.CANCELLED)) {
+            throw ApiException.conflict(ALREADY_CLOSED);
+        }
         return "Interview cancelled";
     }
 
@@ -54,7 +72,9 @@ public final class InterviewService {
         if (interview.recruiterId() != user.id()) {
             throw ApiException.forbidden("Not authorized");
         }
-        store.setInterviewStatus(id, Model.COMPLETED);
+        if (!store.closeInterview(id, Model.COMPLETED)) {
+            throw ApiException.conflict(ALREADY_CLOSED);
+        }
         return "Interview completed";
     }
 }
