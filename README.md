@@ -110,7 +110,7 @@ Cada habilidade da vaga é procurada no **campo de habilidades** e no **texto ex
 
 **Limitações conhecidas**
 
-- A análise é lexical: "não conheço Java" ainda conta como menção a Java.
+- A análise é lexical: negações comuns ("não conheço Java", "nunca usei Docker") são descartadas do texto, mas outras formas de negar ainda contam como menção. O campo digitado de habilidades é aceito como declarado.
 - Habilidades que também são palavras comuns (por exemplo, "Redes") podem casar fora do contexto técnico.
 - "R", "C" e "Go" só são reconhecidos no texto em contexto de lista ("Linguagens: R, C e Go"), o que pode deixar passar menções em outras construções.
 - PDFs digitalizados como imagem não têm texto a extrair (não há OCR).
@@ -119,6 +119,8 @@ Cada habilidade da vaga é procurada no **campo de habilidades** e no **texto ex
 ## Segurança
 
 - Autenticação com JWT em cookie `HttpOnly` e `SameSite=Lax`, com renovação deslizante.
+- Sair encerra as sessões do usuário em todos os dispositivos.
+- O segredo de exemplo nunca é usado: sem `SECRET_KEY`, produção não inicia e os demais ambientes geram um aleatório.
 - Senhas com PBKDF2-HMAC-SHA256.
 - Proteção CSRF (double-submit cookie) e validação de `Origin`/`Referer`.
 - Content Security Policy, cabeçalhos de segurança e escape de HTML.
@@ -135,7 +137,7 @@ Cada habilidade da vaga é procurada no **campo de habilidades** e no **texto ex
 | `sva.security` | JWT e hash de senhas |
 | `sva.matcher` | Compatibilidade entre currículos e vagas |
 
-O schema (`src/main/resources/schema.sql`) é idempotente e aplicado na inicialização. A saúde da aplicação é exposta em `GET /health`.
+O schema (`src/main/resources/schema.sql`) é idempotente e aplicado na inicialização. A saúde da aplicação é exposta em `GET /health` (503 quando o banco está fora). A busca de vagas usa a extensão `unaccent` do PostgreSQL (incluída na imagem oficial), criada na inicialização.
 
 **Dependências de produção:** PostgreSQL JDBC Driver e Apache PDFBox. Testes com JUnit 5.
 
