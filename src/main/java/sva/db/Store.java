@@ -26,7 +26,8 @@ public final class Store {
 
     private static final RowMapper<User> USER = rs -> new User(rs.getInt("id"), rs.getString("email"),
             rs.getString("username"), rs.getString("hashed_password"), rs.getString("full_name"),
-            rs.getString("user_type"), rs.getBoolean("is_active"), instant(rs, "created_at"));
+            rs.getString("user_type"), rs.getBoolean("is_active"), instant(rs, "created_at"),
+            rs.getInt("session_version"));
 
     private static final RowMapper<Job> JOB = rs -> new Job(rs.getInt("id"), rs.getInt("recruiter_id"),
             rs.getString("title"), rs.getString("company"), rs.getString("description"), rs.getString("requirements"),
@@ -78,6 +79,10 @@ public final class Store {
                 values (?, ?, ?, ?, ?) returning *""", USER, email, username, hash, fullName, type).orElseThrow();
     }
 
+    public void revokeSessions(int userId) {
+        db.update("update users set session_version = session_version + 1 where id = ?", userId);
+    }
+
     // ------------------------------------------------------------------ jobs
 
     public Job insertJob(int recruiterId, String title, String company, String description, String requirements,
@@ -96,9 +101,10 @@ public final class Store {
 
     private static final String JOB_FILTER = """
              where is_active = true
-               and (?::text = '' or title ilike ? or company ilike ? or description ilike ?
-                    or coalesce(skills_required, '') ilike ?)
-               and (?::text = '' or coalesce(location, '') ilike ?)""";
+               and (?::text = '' or unaccent(title) ilike unaccent(?) or unaccent(company) ilike unaccent(?)
+                    or unaccent(description) ilike unaccent(?)
+                    or unaccent(coalesce(skills_required, '')) ilike unaccent(?))
+               and (?::text = '' or unaccent(coalesce(location, '')) ilike unaccent(?))""";
 
     /** Escapa curingas do LIKE para tratar a busca do usuário como texto literal. */
     public static String likePattern(String s) {
@@ -257,8 +263,23 @@ public final class Store {
         return db.queryOne("select * from interviews where id = ?", INTERVIEW, id);
     }
 
-    public void setInterviewStatus(int id, String status) {
-        db.update("update interviews set status = ? where id = ?", status, id);
+    /** Só entrevistas agendadas mudam de status; devolve {@code false} se já estava encerrada. */
+    public boolean closeInterview(int id, String status) {
+        return db.update("update interviews set status = ? where id = ? and status = 'scheduled'", status, id) == 1;
+    }
+
+    public boolean hasScheduledInterview(int applicationId) {
+        return db.queryOne("select 1 from interviews where application_id = ? and status = 'scheduled' limit 1",
+                rs -> 1, applicationId).isPresent();
+    }
+
+    /**
+     * Garante no banco uma única entrevista agendada por candidatura. Falha com violação de integridade se
+     * já houver duplicadas (criadas por versões anteriores).
+     */
+    public void ensureSingleScheduledInterviewIndex() {
+        db.update("create unique index if not exists uq_interviews_scheduled "
+                + "on interviews (application_id) where status = 'scheduled'");
     }
 
     public List<InterviewView> interviewsOf(int userId, boolean recruiter) {
