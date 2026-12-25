@@ -91,6 +91,7 @@ class WebTest {
             assertEquals(405, post(http, base + "/", "", null).statusCode());
             assertEquals(200, get(http, base + "/static/style.css").statusCode());
             assertEquals(404, get(http, base + "/static/..%2Fschema.sql").statusCode());
+            assertEquals(503, get(http, base + "/health").statusCode());
             assertTrue(get(http, base + "/health").body().contains("\"down\""));
 
             // rotas protegidas sem sessão → redireciona ao login
