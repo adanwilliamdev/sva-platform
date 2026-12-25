@@ -36,7 +36,7 @@ public final class Views {
         StringBuilder sb = new StringBuilder(4096);
         sb.append("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">")
                 .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
-                .append("<meta name=\"theme-color\" content=\"#0b0a0e\">")
+                .append("<meta name=\"theme-color\" content=\"#0d2b35\">")
                 .append("<title>").append(e(title)).append(" · SVA</title>")
                 .append("<link rel=\"icon\" href=\"/favicon.ico\"><link rel=\"stylesheet\" href=\"/static/style.css\">")
                 .append(headExtra).append("</head><body>")
@@ -59,7 +59,7 @@ public final class Views {
         }
         sb.append("</div></header>").append(flash(req)).append(body)
                 .append("<footer class=\"site-footer\"><div class=\"site-footer-inner\"><span>SVA · Sua Vaga Aqui</span>")
-                .append("<span class=\"subtle\">Java 21 · PostgreSQL · HTML renderizado no servidor</span>")
+                .append("<span class=\"subtle\">Vagas e candidaturas em um só lugar</span>")
                 .append("<a href=\"https://github.com/adanwilliamdev/sva-platform\" rel=\"noopener\">Código no GitHub</a></div></footer></body></html>");
         return injectCsrf(sb.toString(), req);
     }
