@@ -7,6 +7,12 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT uq_users_username UNIQUE (username),
     CONSTRAINT ck_users_user_type CHECK (user_type IN ('candidate', 'recruiter')));
 
+-- Busca de vagas sem diferenciar acentos.
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+-- Incrementada no logout: tokens emitidos com a versão anterior deixam de valer.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
+
 CREATE TABLE IF NOT EXISTS jobs (
     id SERIAL NOT NULL, recruiter_id INTEGER NOT NULL, title VARCHAR(255) NOT NULL, company VARCHAR(255) NOT NULL,
     description TEXT NOT NULL, requirements TEXT, skills_required TEXT, location VARCHAR(255), salary_range VARCHAR(255),
