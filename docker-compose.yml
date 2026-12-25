@@ -20,7 +20,7 @@ services:
     build: .
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
-      SECRET_KEY: ${SECRET_KEY:-troque_por_um_segredo_forte_e_unico}
+      SECRET_KEY: ${SECRET_KEY:-}
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-sva_db}
       DB_USER: ${POSTGRES_USER:-sva_user}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-sva_password}
