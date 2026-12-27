@@ -304,6 +304,7 @@ public final class Server {
                 throw ApiException.notFound("Página não encontrada");
             }
             String type = name.endsWith(".css") ? "text/css; charset=UTF-8"
+                    : name.endsWith(".woff2") ? "font/woff2"
                     : name.endsWith(".ico") ? "image/x-icon" : "application/octet-stream";
             return Response.bytes(type, in.readAllBytes()).header("Cache-Control", "public, max-age=3600");
         }

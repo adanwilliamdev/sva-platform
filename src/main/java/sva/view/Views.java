@@ -36,7 +36,7 @@ public final class Views {
         StringBuilder sb = new StringBuilder(4096);
         sb.append("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">")
                 .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
-                .append("<meta name=\"theme-color\" content=\"#0d2b35\">")
+                .append("<meta name=\"theme-color\" content=\"#ffffff\">")
                 .append("<title>").append(e(title)).append(" · SVA</title>")
                 .append("<link rel=\"icon\" href=\"/favicon.ico\"><link rel=\"stylesheet\" href=\"/static/style.css\">")
                 .append(headExtra).append("</head><body>")
@@ -253,9 +253,8 @@ public final class Views {
         String[][] steps = {{"1", "Cadastre seu currículo", "Preencha os campos ou envie um PDF/DOCX; o texto é extraído automaticamente."},
                 {"2", "Veja sua compatibilidade", "Antes de se candidatar, confira o score e as habilidades que faltam."},
                 {"3", "Candidate-se e acompanhe", "Receba atualizações de status, entrevistas e mensagens do recrutador."}};
-        StringBuilder sb = new StringBuilder("<section class=\"hero\">")
-                .append("<p class=\"eyebrow\">Recrutamento com compatibilidade explicável</p>")
-                .append("<h1>Sua Vaga Aqui, <em>com precisão</em></h1>")
+        StringBuilder sb = new StringBuilder("<section class=\"hero\"><div>")
+                .append("<h1>Sua Vaga Aqui, <mark>com precisão</mark></h1>")
                 .append("<p class=\"hero-lead\">Conectamos candidatos e recrutadores com um motor de matching que mostra o porquê de cada score.</p>");
         if (!logged) {
             sb.append("<div class=\"cluster center\"><a class=\"btn lg\" href=\"/register\">Começar Agora ").append(icon("arrow-right")).append("</a>")
@@ -263,6 +262,9 @@ public final class Views {
         } else {
             sb.append("<div class=\"cluster center\"><a class=\"btn lg\" href=\"/dashboard\">Ir para o Dashboard</a></div>");
         }
+        sb.append("</div><div class=\"sample\"><strong>Exemplo de análise</strong>"
+                + "<p>Desenvolvedora com <mark>Java</mark>, <mark>SQL</mark> e <mark>Git</mark> em projetos web.</p>"
+                + "<p>A vaga também pede <s>Docker</s>.</p><p>3 de 4 habilidades encontradas.</p></div>");
         sb.append("</section><section class=\"grid grid-stats uniform\" aria-label=\"Números da plataforma\">");
         for (String[] st : stats) {
             sb.append(stat(st[1], st[0], st[2], null));
@@ -710,8 +712,8 @@ public final class Views {
         if (total == 0) {
             return "<p class=\"muted center\">Nenhuma candidatura com status definido</p>";
         }
-        Object[][] rows = {{"Pendente", s.pending(), "pending", "#d9b84a"}, {"Em análise", s.reviewed(), "reviewed", "#d9846c"},
-                {"Aprovado", s.accepted(), "accepted", "#4ade80"}, {"Recusado", s.rejected(), "rejected", "#f87171"}};
+        Object[][] rows = {{"Pendente", s.pending(), "pending", "#e0a100"}, {"Em análise", s.reviewed(), "reviewed", "#2b3fd6"},
+                {"Aprovado", s.accepted(), "accepted", "#13795b"}, {"Recusado", s.rejected(), "rejected", "#c4342a"}};
         StringBuilder bar = new StringBuilder("<div class=\"bar-track\" role=\"img\" aria-label=\"Distribuição de status\">");
         StringBuilder legend = new StringBuilder("<ul class=\"legend\">");
         for (Object[] r : rows) {
