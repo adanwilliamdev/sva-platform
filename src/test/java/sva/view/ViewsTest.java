@@ -66,7 +66,7 @@ class ViewsTest {
         clean(Views.candidateDashboard(req(CANDIDATE), List.of(resume), List.of(new MyApplication(app, XSS, XSS, XSS)), List.of(ivv)));
         clean(Views.candidateDashboard(req(CANDIDATE), List.of(), List.of(), List.of()));
         clean(Views.recruiterDashboard(req(RECRUITER), an, List.of(ivv)));
-        clean(Views.candidateApplications(req(CANDIDATE), List.of(new MyApplication(app, XSS, XSS, XSS))));
+        clean(Views.candidateApplications(req(CANDIDATE), List.of(new MyApplication(app, XSS, XSS, XSS)), java.util.Set.of()));
         clean(Views.recruiterApplications(req(RECRUITER), List.of(job, job), job, List.of(new JobApplication(app, XSS)),
                 List.of(new JobApplication(app, XSS)), "", Map.of(1, List.of(ivv)), Map.of(1, preview), "America/Sao_Paulo"));
         clean(Views.recruiterApplications(req(RECRUITER), List.of(), null, List.of(), List.of(), "", Map.of(), Map.of(), "UTC"));
