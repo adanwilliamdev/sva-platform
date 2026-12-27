@@ -21,10 +21,10 @@ public final class ResumeService {
                          String fileName, byte[] content) {
         String cleanTitle = title == null ? "" : title.strip();
         if (cleanTitle.isEmpty()) {
-            throw ApiException.unprocessable("title: String should have at least 1 character");
+            throw ApiException.unprocessable("Informe o título");
         }
         if (cleanTitle.length() > 255) {
-            throw ApiException.unprocessable("title: String should have at most 255 characters");
+            throw ApiException.unprocessable("O título pode ter até 255 caracteres");
         }
         String rawText = "";
         String fileUrl = null;
@@ -49,21 +49,21 @@ public final class ResumeService {
     public List<Resume> listMine(User user) { return store.resumesOfUser(user.id()); }
 
     public Resume get(int id, User user) {
-        Resume resume = store.resume(id).orElseThrow(() -> ApiException.notFound("Resume not found"));
+        Resume resume = store.resume(id).orElseThrow(() -> ApiException.notFound("Currículo não encontrado"));
         if (user.isRecruiter()) {
             if (!store.resumeUsedInRecruiterJob(id, user.id())) {
-                throw ApiException.forbidden("Not authorized");
+                throw ApiException.forbidden("Você não tem permissão para esta ação");
             }
         } else if (resume.userId() != user.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         return resume;
     }
 
     public void delete(int id, User user) {
-        Resume resume = store.resume(id).orElseThrow(() -> ApiException.notFound("Resume not found"));
+        Resume resume = store.resume(id).orElseThrow(() -> ApiException.notFound("Currículo não encontrado"));
         if (resume.userId() != user.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         if (store.resumeUsedInApplications(id)) {
             throw ApiException.conflict("Este currículo está vinculado a candidaturas e não pode ser excluído.");
