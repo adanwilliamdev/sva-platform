@@ -439,3 +439,4 @@ dialog.apply::backdrop { background: rgba(11,16,33,.5); }
 body.loading::after { content: ""; position: fixed; z-index: 60; top: 0; left: 0; height: 3px; width: 80%; background: var(--primary); animation: loading 2s ease-out; }
 @keyframes loading { from { width: 0; } }
 .b-interview { color: #6d28d9; background: #f5f3ff; border-color: #ddd6fe; }
+.flash-close { float: right; border: 0; background: none; font-size: 1.25rem; line-height: 1; cursor: pointer; color: inherit; }
