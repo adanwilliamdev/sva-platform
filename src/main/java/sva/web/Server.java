@@ -131,7 +131,7 @@ public final class Server {
             return staticFile(path.equals("/favicon.ico") ? "favicon.ico" : path.substring("/static/".length()));
         }
         long wait = limiter.check("default", req.ip, cfg.defaultLimit());
-        if (wait == 0 && req.isPost() && path.equals("/login")) {
+        if (wait == 0 && req.isPost() && (path.equals("/login") || path.endsWith("-password"))) {
             wait = limiter.check("login", req.ip, cfg.loginLimit());
         }
         if (wait > 0) {
@@ -188,7 +188,9 @@ public final class Server {
         if (trustProxy) {
             String fwd = ex.getRequestHeaders().getFirst("X-Forwarded-For");
             if (fwd != null && !fwd.isBlank()) {
-                ip = fwd.split(",")[0].strip();
+                // o último endereço é o acrescentado pelo nosso proxy; os anteriores vêm do cliente
+                String[] hops = fwd.split(",");
+                ip = hops[hops.length - 1].strip();
             }
         }
         Map<String, String> cookies = new HashMap<>();
