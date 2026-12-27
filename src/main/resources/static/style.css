@@ -443,3 +443,13 @@ body.loading::after { content: ""; position: fixed; z-index: 60; top: 0; left: 0
 /* o marca-texto não pode encobrir as descendentes (g, q) da linha de cima */
 .hero h1 { line-height: 1.2; }
 .hero h1 mark { background: linear-gradient(transparent 18%, #fef9c3 18% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nav-links a .i { width: 1.1rem; height: 1.1rem; flex: none; }
+@media (min-width: 62rem) { body.collapsed .nav-links a { font-size: var(--fs-sm); } body.collapsed .nav-links a::before { content: none; } body.collapsed .nav-links a > span { display: none; } }
+.conv-job { align-self: flex-start; }
+.conv-job::before { content: none; }
+.post-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+.preview { position: sticky; top: calc(var(--nav-h) + var(--s-4)); }
+@media (max-width: 60rem) { .post-layout { grid-template-columns: minmax(0, 1fr); } }
+form[action="/jobs"] { flex-wrap: wrap; }
+form[action="/jobs"] select { width: auto; }
+meter.kpi { width: 100%; height: .5rem; }
