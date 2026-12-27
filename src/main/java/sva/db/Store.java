@@ -99,6 +99,22 @@ public final class Store {
         db.update("update users set hashed_password = ?, session_version = session_version + 1 where id = ?", hash, userId);
     }
 
+    /** Apaga a conta e tudo ligado a ela num único comando (atômico). */
+    public void deleteAccount(int id) {
+        db.update("""
+                with j as (select id from jobs where recruiter_id = ?),
+                     a as (select id from applications where candidate_id = ? or job_id in (select id from j)),
+                     c as (select id from conversations where candidate_id = ? or recruiter_id = ? or job_id in (select id from j)),
+                     d1 as (delete from messages where conversation_id in (select id from c)),
+                     d2 as (delete from conversations where id in (select id from c)),
+                     d3 as (delete from interviews where application_id in (select id from a)),
+                     d4 as (delete from applications where id in (select id from a)),
+                     d5 as (delete from resumes where user_id = ?),
+                     d6 as (delete from jobs where id in (select id from j)),
+                     d7 as (delete from password_resets where user_id = ?)
+                delete from users where id = ?""", id, id, id, id, id, id, id);
+    }
+
     public void revokeSessions(int userId) {
         db.update("update users set session_version = session_version + 1 where id = ?", userId);
     }
