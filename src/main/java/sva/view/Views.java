@@ -49,6 +49,9 @@ public final class Views {
             sb.append(navLink(req, "/dashboard", "Dashboard", ""))
                     .append(navLink(req, "/chat", "Mensagens", unread > 0 ? "<span class=\"badge b-warning\">" + unread + "</span>" : ""));
         }
+        if (user == null) {
+            sb.append(navLink(req, "/#como-funciona", "Como funciona", "")).append(navLink(req, "/#recrutadores", "Para recrutadores", ""));
+        }
         sb.append("</nav>");
         if (user != null) {
             sb.append("<div class=\"nav-user\"><span class=\"chip-user\"><b aria-hidden=\"true\">").append(e(user.firstName().isEmpty() ? "?" : user.firstName().substring(0, 1)))
@@ -70,7 +73,8 @@ public final class Views {
     private static String navLink(Request req, String href, String label, String extra) {
         String path = req == null || req.path == null ? "" : req.path;
         boolean current = path.equals(href) || path.startsWith(href + "/");
-        return "<a href=\"" + href + "\"" + (current ? " aria-current=\"page\"" : "") + ">" + label + extra + "</a>";
+        return "<a href=\"" + href + "\"" + (current ? " aria-current=\"page\"" : "") + ">" + icon(href.startsWith("/jobs") ? "briefcase" : href.startsWith("/dashboard") ? "chart" : href.startsWith("/chat") ? "chat" : "target")
+                + "<span>" + label + "</span>" + extra + "</a>";
     }
 
     private static final java.util.regex.Pattern POST_FORM =
@@ -278,12 +282,15 @@ public final class Views {
             sb.append("<div class=\"card feature\"><span class=\"icon-box\">").append(icon(f[0])).append("</span><h2>")
                     .append(e(f[1])).append("</h2><p class=\"muted small\">").append(e(f[2])).append("</p></div>");
         }
-        sb.append("</section><div class=\"section-head\"><h2>Como funciona</h2></div><ol class=\"grid grid-features uniform steps\">");
+        sb.append("</section><div class=\"section-head\" id=\"como-funciona\"><h2>Como funciona</h2></div><ol class=\"grid grid-features uniform steps\">");
         for (String[] st : steps) {
             sb.append("<li class=\"card feature\"><span class=\"step-num\" aria-hidden=\"true\">").append(st[0]).append("</span><h3>")
                     .append(e(st[1])).append("</h3><p class=\"muted small\">").append(e(st[2])).append("</p></li>");
         }
-        return page(req, "Início", container(sb.append("</ol>").toString()));
+        sb.append("</ol><section class=\"card\" id=\"recrutadores\"><h2>Para recrutadores</h2>")
+                .append("<p class=\"muted\">Publique vagas e receba candidaturas ordenadas por compatibilidade.</p>")
+                .append("<div><a class=\"btn\" href=\"/register\">Criar conta de recrutador</a></div></section>");
+        return page(req, "Início", container(sb.toString()));
     }
 
     public static String login(Request req, String username, String error) {
@@ -760,7 +767,7 @@ public final class Views {
 
     // ================================================================== candidaturas
 
-    public static String candidateApplications(Request req, List<MyApplication> apps) {
+    public static String candidateApplications(Request req, List<MyApplication> apps, java.util.Set<Integer> interviewing) {
         StringBuilder sb = new StringBuilder(pageHead("Minhas Candidaturas", apps.size() + " candidatura(s)", null))
                 .append("<div class=\"grid grid-cards uniform\">");
         List<MyApplication> ordered = new java.util.ArrayList<>(apps);
@@ -770,7 +777,8 @@ public final class Views {
                     .append(e(m.jobTitle())).append("</h2><p class=\"card-sub clamp-1\">").append(e(m.jobCompany()))
                     .append(has(m.jobLocation()) ? " · " + e(m.jobLocation()) : "").append("</p></div>")
                     .append(scoreCircle(m.app().scoreOrZero())).append("</div><div class=\"card-body\"><div>")
-                    .append(Format.applicationBadge(m.app().status())).append("</div><div class=\"meta\">")
+                    .append(interviewing.contains(m.app().id()) && ("pending".equals(m.app().status()) || "reviewed".equals(m.app().status()))
+                            ? "<span class=\"badge b-interview\">Entrevista</span>" : Format.applicationBadge(m.app().status())).append("</div><div class=\"meta\">")
                     .append(metaItem("calendar", "Enviada em " + Format.date(m.app().appliedAt()))).append("</div></div><div class=\"card-foot\">");
             if (!"accepted".equals(m.app().status())) {
                 sb.append(postButton("/applications/" + m.app().id() + "/withdraw", "Retirar", "outline sm"));
@@ -804,7 +812,7 @@ public final class Views {
         StringBuilder sb = new StringBuilder(pageHead("Candidaturas" + (current != null ? " - " + current.title() : ""),
                 apps.size() + " candidatura(s) encontrada(s) · ordenadas por compatibilidade", actions.toString()));
         if (current != null && !all.isEmpty()) {
-            sb.append(statusTabs(current.id(), all, statusFilter));
+            sb.append(statusTabs(current.id(), all, statusFilter, interviewsByApplication.entrySet().stream().filter(x -> x.getValue().stream().anyMatch(iv -> "scheduled".equals(iv.interview().status()))).map(java.util.Map.Entry::getKey).collect(java.util.stream.Collectors.toSet())));
         }
         if (apps.isEmpty()) {
             sb.append(empty("briefcase", "Nenhuma candidatura encontrada",
@@ -868,11 +876,11 @@ public final class Views {
         return page(req, "Candidaturas", container(sb.append("</div>").toString()));
     }
 
-    private static String statusTabs(int jobId, List<JobApplication> all, String active) {
-        String[][] tabs = {{"", "Todas"}, {"pending", "Pendentes"}, {"reviewed", "Em análise"}, {"accepted", "Aprovadas"}, {"rejected", "Recusadas"}};
+    private static String statusTabs(int jobId, List<JobApplication> all, String active, java.util.Set<Integer> interviewing) {
+        String[][] tabs = {{"", "Todas"}, {"pending", "Pendentes"}, {"reviewed", "Em análise"}, {"interview", "Entrevista"}, {"accepted", "Aprovadas"}, {"rejected", "Recusadas"}};
         StringBuilder sb = new StringBuilder("<nav class=\"tabs\" aria-label=\"Filtrar por status\">");
         for (String[] t : tabs) {
-            long n = t[0].isEmpty() ? all.size() : all.stream().filter(a -> a.app().status().equals(t[0])).count();
+            long n = t[0].isEmpty() ? all.size() : all.stream().filter(a -> t[0].equals("interview") ? interviewing.contains(a.app().id()) : a.app().status().equals(t[0])).count();
             sb.append("<a class=\"tab\" href=\"/applications?jobId=").append(jobId).append(t[0].isEmpty() ? "" : "&amp;status=" + t[0]).append("\"")
                     .append(t[0].equals(active) ? " aria-current=\"true\"" : "").append(">").append(t[1])
                     .append(" <span class=\"tab-count\">").append(n).append("</span></a>");
@@ -887,6 +895,7 @@ public final class Views {
         StringBuilder sb = new StringBuilder(pageHead("Mensagens", "Converse com candidatos e recrutadores", null))
                 .append("<div class=\"chat\"><aside class=\"card chat-list\" aria-label=\"Conversas\">");
         if (convs.isEmpty()) {
+            sb.append("<p><a class=\"btn sm\" href=\"").append(user.isRecruiter() ? "/applications\">Ver candidaturas" : "/jobs\">Ver vagas").append("</a></p>");
             sb.append("<p class=\"muted small\">Nenhuma conversa ainda.")
                     .append(user.isRecruiter() ? " Inicie uma pelo botão “Chat” na página de candidaturas." : "")
                     .append("</p>");
@@ -896,7 +905,8 @@ public final class Views {
                     .append("\" href=\"/chat/").append(c.id()).append("\"><span class=\"cluster between nowrap tight\"><strong class=\"clamp-1\">")
                     .append(e(c.otherName(user.id()))).append("</strong>")
                     .append(c.unread() > 0 ? "<span class=\"badge b-warning\">" + c.unread() + "</span>" : "")
-                    .append("</span><span class=\"muted small clamp-1\">").append(e(c.jobTitle())).append("</span>")
+                    .append("</span><span class=\"badge b-info conv-job\">").append(e(c.jobTitle())).append("</span>")
+                    .append(c.lastMessageTime() != null ? "<span class=\"subtle xs\">" + Format.relative(c.lastMessageTime()) + "</span>" : "")
                     .append(c.lastMessage() != null ? "<span class=\"subtle small clamp-1\">" + e(truncate(c.lastMessage(), 60)) + "</span>" : "")
                     .append("</a>");
         }
