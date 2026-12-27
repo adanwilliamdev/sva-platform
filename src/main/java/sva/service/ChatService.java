@@ -15,15 +15,15 @@ public final class ChatService {
 
     /** Devolve o id da conversa (criada ou já existente). */
     public int start(User user, int jobId, Integer candidateFilter) {
-        Job job = store.job(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));
+        Job job = store.job(jobId).orElseThrow(() -> ApiException.notFound("Vaga não encontrada"));
         if (!user.isRecruiter()) {
-            throw ApiException.forbidden("Only recruiters can start conversations");
+            throw ApiException.forbidden("Apenas recrutadores podem iniciar conversas");
         }
         if (user.id() != job.recruiterId()) {
-            throw ApiException.forbidden("You are not the owner of this job");
+            throw ApiException.forbidden("Esta vaga pertence a outro recrutador");
         }
         int candidateId = store.firstCandidateOfJob(jobId, candidateFilter)
-                .orElseThrow(() -> ApiException.notFound("No candidate found for this job"));
+                .orElseThrow(() -> ApiException.notFound("Nenhum candidato encontrado para esta vaga"));
         return store.conversation(jobId, candidateId, user.id()).map(Conversation::id).orElseGet(() -> {
             try {
                 return store.insertConversation(jobId, candidateId, user.id()).id();
@@ -39,9 +39,9 @@ public final class ChatService {
     public List<ConversationView> list(User user) { return store.conversationsOf(user.id(), user.isRecruiter()); }
 
     public Conversation participantConversation(int id, int userId) {
-        Conversation c = store.conversation(id).orElseThrow(() -> ApiException.notFound("Conversation not found"));
+        Conversation c = store.conversation(id).orElseThrow(() -> ApiException.notFound("Conversa não encontrada"));
         if (userId != c.candidateId() && userId != c.recruiterId()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         return c;
     }
@@ -57,10 +57,10 @@ public final class ChatService {
         Conversation c = participantConversation(conversationId, sender.id());
         String clean = text == null ? "" : text.strip();
         if (clean.isEmpty()) {
-            throw ApiException.unprocessable("message: String should have at least 1 character");
+            throw ApiException.unprocessable("Escreva uma mensagem");
         }
         if (clean.length() > MAX_MESSAGE_LENGTH) {
-            throw ApiException.unprocessable("message: String should have at most " + MAX_MESSAGE_LENGTH + " characters");
+            throw ApiException.unprocessable("A mensagem pode ter até " + MAX_MESSAGE_LENGTH + " caracteres");
         }
         return store.insertMessage(c.id(), sender.id(), clean);
     }
