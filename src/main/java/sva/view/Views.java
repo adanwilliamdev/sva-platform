@@ -50,7 +50,8 @@ public final class Views {
         }
         sb.append("</nav>");
         if (user != null) {
-            sb.append("<div class=\"nav-user\"><span class=\"chip-user\">").append(e(user.firstName())).append("</span>")
+            sb.append("<div class=\"nav-user\"><span class=\"chip-user\"><b aria-hidden=\"true\">").append(e(user.firstName().isEmpty() ? "?" : user.firstName().substring(0, 1)))
+                    .append("</b><span>").append(e(user.firstName())).append("<small>").append(user.isRecruiter() ? "Recrutador" : "Candidato").append("</small></span></span>")
                     .append("<form class=\"inline\" method=\"post\" action=\"/logout\">")
                     .append("<button class=\"btn ghost sm\" type=\"submit\" aria-label=\"Sair\">Sair</button></form></div>");
         } else {
@@ -192,7 +193,7 @@ public final class Views {
     private static String scoreCircle(double score, int size) {
         double c = 2 * Math.PI * 22;
         double dash = Math.max(0, Math.min(100, score)) / 100 * c;
-        return "<svg class=\"ring\" width=\"" + size + "\" height=\"" + size + "\" viewBox=\"0 0 56 56\" role=\"img\" aria-label=\"Compatibilidade "
+        return "<svg class=\"" + (Format.pct(score) >= 75 ? "high " : Format.pct(score) >= 50 ? "mid " : "low ") + "ring\" width=\"" + size + "\" height=\"" + size + "\" viewBox=\"0 0 56 56\" role=\"img\" aria-label=\"Compatibilidade "
                 + Format.pct(score) + "%\"><circle class=\"ring-track\" cx=\"28\" cy=\"28\" r=\"22\"/>"
                 + "<circle class=\"ring-bar\" cx=\"28\" cy=\"28\" r=\"22\" stroke-dasharray=\""
                 + String.format(java.util.Locale.ROOT, "%.1f %.1f", dash, c)
@@ -264,7 +265,7 @@ public final class Views {
         }
         sb.append("</div><div class=\"sample\"><strong>Exemplo de análise</strong>"
                 + "<p>Desenvolvedora com <mark>Java</mark>, <mark>SQL</mark> e <mark>Git</mark> em projetos web.</p>"
-                + "<p>A vaga também pede <s>Docker</s>.</p><p>3 de 4 habilidades encontradas.</p></div>");
+                + "<p>A vaga também pede <s>Docker</s>.</p><meter min=\"0\" max=\"100\" value=\"75\">75%</meter><p>3 de 4 habilidades encontradas (75%).</p></div>");
         sb.append("</section><section class=\"grid grid-stats uniform\" aria-label=\"Números da plataforma\">");
         for (String[] st : stats) {
             sb.append(stat(st[1], st[0], st[2], null));
@@ -642,7 +643,7 @@ public final class Views {
             java.util.Collections.reverse(latest);
             for (MyApplication a : latest.stream().limit(5).toList()) {
                 sb.append(item(e(a.jobTitle()), e(Format.date(a.app().appliedAt())),
-                        "<span class=\"score\">" + Format.pct(a.app().scoreOrZero()) + "%</span>" + Format.applicationBadge(a.app().status())));
+                        Format.score(a.app().scoreOrZero()) + Format.applicationBadge(a.app().status())));
             }
             sb.append("</ul></section>");
         }
@@ -656,8 +657,8 @@ public final class Views {
                 .append("<section class=\"grid grid-stats uniform\" aria-label=\"Resumo\">")
                 .append(stat("Vagas", a.totalJobs(), "gold", a.activeJobs() + " ativas"))
                 .append(stat("Candidaturas", a.totalApplications(), "green", "total recebidas"))
-                .append(stat("Aprovação", a.approvalRate() + "%", "terra", "dos candidatos"))
-                .append(stat("Score Médio", a.avgScore() + "%", "blue", "dos candidatos")).append("</section>")
+                .append(stat("Aprovação", Format.pct(a.approvalRate()) + "%", "terra", "dos candidatos"))
+                .append(stat("Score Médio", Format.pct(a.avgScore()) + "%", "blue", "dos candidatos")).append("</section>")
                 .append("<div class=\"grid grid-panels\"><section class=\"card\"><h2 class=\"card-title\">Candidaturas por Período</h2>")
                 .append("<div class=\"card-body center-y\">").append(trendChart(a.trend7d())).append("</div></section>")
                 .append("<section class=\"card\"><h2 class=\"card-title\">Distribuição de Status</h2><div class=\"card-body center-y\">")
@@ -670,7 +671,7 @@ public final class Views {
             sb.append("<ul class=\"list card-body\">");
             for (JobSummary j : a.topJobs().stream().limit(3).toList()) {
                 sb.append(item(e(j.title()), e(j.company()) + " · " + j.applications() + " candidatura(s)",
-                        "<span class=\"score\">" + Format.pct(j.avgScore()) + "%</span>"
+                        Format.score(j.avgScore())
                                 + "<a class=\"btn secondary sm\" href=\"/applications?jobId=" + j.jobId() + "\">Ver</a>"));
             }
             sb.append("</ul>");
@@ -682,7 +683,7 @@ public final class Views {
             sb.append("<ul class=\"list card-body\">");
             for (TopCandidate c : a.topCandidates()) {
                 sb.append(item(e(c.candidateName()), e(c.jobTitle()),
-                        "<span class=\"score\">" + Format.pct(c.score()) + "%</span>" + Format.applicationBadge(c.status())));
+                        Format.score(c.score()) + Format.applicationBadge(c.status())));
             }
             sb.append("</ul>");
         }
