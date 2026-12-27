@@ -36,9 +36,9 @@ public final class MatchService {
 
     /** Prévia para o candidato antes de se candidatar (só com os próprios currículos). */
     public MatchResult preview(User candidate, int jobId, int resumeId) {
-        Job job = store.job(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));
+        Job job = store.job(jobId).orElseThrow(() -> ApiException.notFound("Vaga não encontrada"));
         Resume resume = store.resumeOfUser(resumeId, candidate.id())
-                .orElseThrow(() -> ApiException.notFound("Resume not found"));
+                .orElseThrow(() -> ApiException.notFound("Currículo não encontrado"));
         return compute(resume, job);
     }
 }
