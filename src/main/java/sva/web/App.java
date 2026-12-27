@@ -232,8 +232,38 @@ public final class App {
             applications.mine(user).forEach(m -> applied.add(m.app().jobId()));
         }
         Integer page = req.intParam("page");
-        return Response.html(Views.jobs(req, jobs.search(req.param("q", ""), req.param("location", ""),
-                page == null ? 1 : page), mine, applied));
+        String q = req.param("q", "").strip(), loc = req.param("location", "").strip();
+        int wanted = page == null ? 1 : page;
+        Integer min = req.intParam("salary");
+        boolean byMatch = "match".equals(req.param("sort", "")) && !mine.isEmpty();
+        Page<Job> result;
+        if (min == null && !byMatch) {
+            result = jobs.search(q, loc, wanted);
+        } else {
+            List<Job> found = new ArrayList<>(store.searchJobs(q, loc, 500, 0));
+            if (min != null) {
+                found.removeIf(j -> salaryFloor(j.salaryRange()) < min);
+            }
+            if (byMatch) {
+                Map<Integer, Double> score = new HashMap<>();
+                for (Job j : found) {
+                    for (Resume r : mine) {
+                        score.merge(j.id(), MatchService.compute(r, j).score(), Math::max);
+                    }
+                }
+                found.sort(java.util.Comparator.comparingDouble((Job j) -> score.get(j.id())).reversed());
+            }
+            int size = JobService.PAGE_SIZE;
+            int current = Math.max(1, Math.min(wanted, (found.size() + size - 1) / size));
+            result = new Page<>(found.subList(Math.min((current - 1) * size, found.size()), Math.min(current * size, found.size())),
+                    found.size(), current, size, q, loc);
+        }
+        return Response.html(Views.jobs(req, result, mine, applied));
+    }
+
+    private static long salaryFloor(String text) {
+        var m = java.util.regex.Pattern.compile("\\d[\\d.]*").matcher(text == null ? "" : text);
+        return m.find() ? Long.parseLong(m.group().replace(".", "")) : 0;
     }
 
     private Response jobDetail(Request req) {
@@ -334,7 +364,9 @@ public final class App {
     private Response applicationsPage(Request req) {
         User user = req.requireUser();
         if (user.isCandidate()) {
-            return Response.html(Views.candidateApplications(req, applications.mine(user)));
+            return Response.html(Views.candidateApplications(req, applications.mine(user), interviews.mine(user).stream()
+                    .filter(iv -> "scheduled".equals(iv.interview().status())).map(iv -> iv.interview().applicationId())
+                    .collect(Collectors.toSet())));
         }
         List<Job> mine = jobs.listOfRecruiter(user);
         Integer wanted = req.intParam("jobId");
@@ -347,12 +379,14 @@ public final class App {
         }
         String statusFilter = req.param("status", "");
         List<JobApplication> all = current == null ? List.of() : applications.forJob(current.id(), user);
-        List<JobApplication> apps = all.stream()
-                .filter(ja -> statusFilter.isEmpty() || ja.app().status().equals(statusFilter))
-                .sorted(java.util.Comparator.comparingDouble((JobApplication ja) -> ja.app().scoreOrZero()).reversed())
-                .toList();
         Map<Integer, List<InterviewView>> byApplication = interviews.mine(user).stream()
                 .collect(Collectors.groupingBy(iv -> iv.interview().applicationId()));
+        List<JobApplication> apps = all.stream()
+                .filter(ja -> statusFilter.isEmpty() || (statusFilter.equals("interview")
+                        ? byApplication.getOrDefault(ja.app().id(), List.of()).stream().anyMatch(iv -> "scheduled".equals(iv.interview().status()))
+                        : ja.app().status().equals(statusFilter)))
+                .sorted(java.util.Comparator.comparingDouble((JobApplication ja) -> ja.app().scoreOrZero()).reversed())
+                .toList();
         Map<Integer, sva.matcher.AiMatcher.MatchResult> matches = new HashMap<>();
         for (JobApplication ja : apps) {
             store.resume(ja.app().resumeId()).ifPresent(r -> matches.put(ja.app().id(), MatchService.compute(r, mine.stream()
