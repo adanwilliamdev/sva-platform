@@ -62,6 +62,30 @@ public final class App {
             return Response.redirect("/").clearCookie(Server.TOKEN_COOKIE);
         });
 
+        r.get("/forgot-password", req -> Response.html(Views.forgotPassword(req)));
+        r.post("/forgot-password", req -> {
+            String base = System.getenv().getOrDefault("APP_URL", "http://localhost:" + cfg.port());
+            auth.requestPasswordReset(req.param("email", ""), base, new Notifier(cfg));
+            return Flash.ok("/login", "Se o e-mail estiver cadastrado, você receberá o link em instantes.");
+        });
+        r.get("/reset-password", req -> Response.html(Views.resetPassword(req, req.query.getOrDefault("token", ""))));
+        r.post("/reset-password", req -> {
+            auth.resetPassword(req.param("token", ""), req.param("password", ""));
+            return Flash.ok("/login", "Senha alterada. Entre com a nova senha.");
+        });
+
+        r.get("/resumes/{id}/file", req -> {
+            Resume resume = resumes.get(req.pathInt("id"), req.requireUser());
+            var file = resume.fileUrl() == null ? null : java.nio.file.Path.of(resume.fileUrl());
+            if (file == null || !java.nio.file.Files.isRegularFile(file)) {
+                throw ApiException.notFound("Arquivo não encontrado");
+            }
+            String name = java.net.URLEncoder.encode(resume.fileName(), java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("+", "%20");
+            return Response.bytes("application/octet-stream", java.nio.file.Files.readAllBytes(file))
+                    .header("Content-Disposition", "attachment; filename*=UTF-8''" + name);
+        });
+
         r.get("/jobs", this::jobsPage);
         r.get("/jobs/{id}", this::jobDetail);
         r.post("/jobs/{id}/apply", this::apply);
@@ -76,7 +100,7 @@ public final class App {
             User user = req.requireRecruiter();
             Job job = jobs.get(req.pathInt("id"));
             if (job.recruiterId() != user.id()) {
-                throw ApiException.forbidden("Not authorized");
+                throw ApiException.forbidden("Você não tem permissão para esta ação");
             }
             return Response.html(Views.editJob(req, job, Views.jobValues(job), null));
         });
@@ -136,7 +160,7 @@ public final class App {
             User user = req.requireRecruiter();
             Integer jobId = req.intParam("job_id");
             if (jobId == null) {
-                throw ApiException.unprocessable("job_id: Input should be greater than 0");
+                throw ApiException.unprocessable("Selecione uma vaga");
             }
             int id = chat.start(user, jobId, req.intParam("candidate_id"));
             return Flash.ok("/chat/" + id, "💬 Chat iniciado!");
@@ -304,7 +328,7 @@ public final class App {
         Job current = null;
         if (wanted != null) {
             current = mine.stream().filter(j -> j.id() == wanted).findFirst()
-                    .orElseThrow(() -> ApiException.forbidden("Not authorized to view these applications"));
+                    .orElseThrow(() -> ApiException.forbidden("Você não tem permissão para ver estas candidaturas"));
         } else if (!mine.isEmpty()) {
             current = mine.stream().filter(Job::active).findFirst().orElse(mine.get(0));
         }
@@ -328,7 +352,7 @@ public final class App {
         User user = req.requireRecruiter();
         Integer applicationId = req.intParam("application_id");
         if (applicationId == null) {
-            throw ApiException.unprocessable("application_id: Input should be greater than 0");
+            throw ApiException.unprocessable("Selecione uma candidatura");
         }
         interviews.schedule(user, applicationId, parseWhen(req.param("scheduled_at", "")),
                 req.param("location"), req.param("notes"));
