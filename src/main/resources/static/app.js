@@ -13,7 +13,7 @@
     const label = () => { const off = document.body.classList.contains('collapsed'); toggle.textContent = off ? '»' : '«'; toggle.ariaLabel = off ? 'Expandir menu' : 'Recolher menu'; };
     if (load()) document.body.classList.add('collapsed');
     label(); $('.nav-inner').append(toggle);
-    $$('.nav-links a').forEach(a => { a.title = a.textContent.replace(/\d+$/, ''); a.dataset.initial = a.title[0]; });
+    $$('.nav-links a').forEach(a => { a.title = a.textContent.replace(/\d+$/, ''); });
     const out = $('form', user);
     if (out) {
       const menu = el('details', { className: 'user-menu' }, el('summary', { ariaLabel: 'Menu do usuário' }, chip));
@@ -27,6 +27,29 @@
   // fechar avisos
   $$('.flash').forEach(f => f.append(button('×', 'flash-close', () => f.remove())));
   $$('.flash-close').forEach(b => b.ariaLabel = 'Fechar aviso');
+
+  // ordenação e faixa salarial, dentro da própria barra de busca
+  const search = $('form[action="/jobs"]'), params = new URLSearchParams(location.search);
+  if (search && location.pathname === '/jobs') {
+    const pick = (name, label, items) => {
+      const s = el('select', { name, ariaLabel: label, onchange: () => search.requestSubmit() }, ...items.map(([v, t]) => new Option(t, v)));
+      s.value = params.get(name) || ''; s.disabled = false;
+      $('[type=submit], button', search).before(s);
+    };
+    const candidate = $('.chip-user small')?.textContent === 'Candidato';
+    pick('salary', 'Faixa salarial', [['', 'Qualquer salário'], ['5000', 'A partir de R$ 5 mil'], ['10000', 'A partir de R$ 10 mil'], ['15000', 'A partir de R$ 15 mil']]);
+    if (candidate) pick('sort', 'Ordenar por', [['', 'Mais recentes'], ['match', 'Maior compatibilidade']]);
+    search.addEventListener('submit', () => $$('select', search).forEach(s => s.disabled = !s.value));
+    $$('a[href*="page="]').forEach(a => { const u = new URL(a.href); ['salary', 'sort'].forEach(k => params.get(k) && u.searchParams.set(k, params.get(k))); a.href = u.pathname + u.search; });
+  }
+
+  // micro-barras nos indicadores e tooltips na distribuição
+  $$('.stat').forEach(s => {
+    const value = $('.stat-value', s)?.textContent || '', active = $('.stat-sub', s)?.textContent.match(/^(\d+) ativas/);
+    const pct = value.endsWith('%') ? parseFloat(value) : active ? Number(active[1]) * 100 / Number(value) : null;
+    if (pct !== null) s.append(el('meter', { className: 'kpi', min: 0, max: 100, value: pct || 0 }));
+  });
+  $$('.legend li').forEach(li => { const seg = $('div.' + $('i', li)?.className); if (seg) seg.title = li.textContent; });
 
   // atalhos de busca
   const bar = $('form.toolbar[action="/jobs"], .card.toolbar');
@@ -77,11 +100,21 @@
     const value = n => post.elements[n]?.value.trim() || '';
     const update = () => {
       title.textContent = value('title') || 'Título da vaga';
-      sub.textContent = [value('company') || 'Empresa', value('location'), value('salary_range')].filter(Boolean).join(' · ');
+      sub.textContent = [value('company') || 'Empresa', value('location'), value('work_model'), value('salary_range')].filter(Boolean).join(' · ');
       skills.textContent = value('skills_required');
     };
     post.addEventListener('input', update); update();
-    post.after(el('aside', { className: 'preview', ariaLabel: 'Prévia da vaga' }, el('p', { className: 'xs subtle', textContent: 'Prévia' }), title, sub, skills));
+    const aside = el('aside', { className: 'preview', ariaLabel: 'Prévia da vaga' }, el('p', { className: 'xs subtle', textContent: 'Prévia' }), title, sub, skills);
+    const card = post.closest('.card') || post, wrap = el('div', { className: 'post-layout' });
+    card.before(wrap); wrap.append(card, aside); card.closest('main').classList.remove('medium', 'narrow');
+    const place = post.elements.location, pay = post.elements.salary_range;
+    if (place && pay) {
+      const model = el('select', { id: 'work_model' }, ...['', 'Presencial', 'Híbrido', 'Remoto'].map(v => new Option(v || 'Não informar', v)));
+      const row = el('div', { className: 'grid grid-fields' });
+      place.closest('.field').before(row);
+      row.append(place.closest('.field'), pay.closest('.field'), el('div', { className: 'field' }, el('label', { htmlFor: 'work_model', textContent: 'Modelo' }), model));
+      post.addEventListener('submit', () => { const m = model.value; if (m && !place.value.includes(m)) place.value = [place.value.trim(), m].filter(Boolean).join(' · '); });
+    }
   }
 
   // minigráfico no indicador de candidaturas
