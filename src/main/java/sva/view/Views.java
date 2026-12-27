@@ -52,7 +52,7 @@ public final class Views {
         sb.append("</nav>");
         if (user != null) {
             sb.append("<div class=\"nav-user\"><span class=\"chip-user\"><b aria-hidden=\"true\">").append(e(user.firstName().isEmpty() ? "?" : user.firstName().substring(0, 1)))
-                    .append("</b><span>").append(e(user.firstName())).append("<small>").append(user.isRecruiter() ? "Recrutador" : "Candidato").append("</small></span></span>")
+                    .append("</b><span>").append(e(user.firstName())).append("<small>").append(user.isRecruiter() ? "Recrutador" : "Candidato").append("</small></span></span><a class=\"profile-link small\" href=\"/profile\">Perfil</a>")
                     .append("<form class=\"inline\" method=\"post\" action=\"/logout\">")
                     .append("<button class=\"btn ghost sm\" type=\"submit\" aria-label=\"Sair\">Sair</button></form></div>");
         } else {
@@ -312,6 +312,16 @@ public final class Views {
                 + "<input type=\"hidden\" name=\"token\" value=\"" + e(token) + "\">"
                 + field("Nova senha", "password", input("password", "password", "", "Mínimo de 6 caracteres", true), null)
                 + "<button class=\"btn lg block\" type=\"submit\">Salvar senha</button></form></div>"));
+    }
+
+    public static String profile(Request req, User user) {
+        return page(req, "Perfil", container("narrow", "<div class=\"card\"><h1>Meu perfil</h1><p><strong>" + e(user.fullName())
+                + "</strong><br>" + e(user.email()) + "<br>Usuário: " + e(user.username()) + "</p></div>"
+                + "<div class=\"card\"><h2>Excluir conta</h2><p class=\"small muted\">Apaga de forma definitiva seus dados, currículos, vagas, candidaturas e conversas"
+                + (user.isRecruiter() ? ", inclusive as candidaturas recebidas nas suas vagas" : "") + ".</p>"
+                + "<form class=\"form\" method=\"post\" action=\"/profile/delete\">"
+                + field("Confirme sua senha", "password", input("password", "password", "", "Sua senha", true), null)
+                + "<button class=\"btn danger block\" type=\"submit\">Excluir minha conta</button></form></div>"));
     }
 
     public static String register(Request req, Map<String, String> v, String error) {
@@ -918,7 +928,7 @@ public final class Views {
                     .append("<span class=\"t\">").append(Format.dateTime(m.createdAt())).append("</span></div>");
         }
         sb.append("</div></div>");
-        return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"5\">"
+        return "<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><noscript><meta http-equiv=\"refresh\" content=\"5\"></noscript><script src=\"/static/chat.js\" defer></script>"
                 + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><link rel=\"stylesheet\" href=\"/static/style.css\">"
                 + "</head><body class=\"frame\">" + sb + "</body></html>";
     }
