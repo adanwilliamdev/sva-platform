@@ -9,7 +9,7 @@ import sva.db.Store;
 import sva.matcher.AiMatcher.MatchResult;
 
 public final class ApplicationService {
-    private static final String ALREADY_APPLIED = "Already applied";
+    private static final String ALREADY_APPLIED = "Você já se candidatou a esta vaga";
     private static final Set<String> STATUSES = Set.of(Model.PENDING, Model.REVIEWED, Model.ACCEPTED, Model.REJECTED);
 
     private final Store store;
@@ -27,10 +27,10 @@ public final class ApplicationService {
         Resume resume = store.resumeOfUser(resumeId, candidate.id()).orElse(null);
         Job job = store.job(jobId).orElse(null);
         if (resume == null || job == null) {
-            throw ApiException.notFound("Resume or Job not found");
+            throw ApiException.notFound("Currículo ou vaga não encontrados");
         }
         if (!job.active()) {
-            throw ApiException.badRequest("Job is not accepting applications");
+            throw ApiException.badRequest("Esta vaga não está aceitando candidaturas");
         }
         MatchResult result = MatchService.compute(resume, job);
         Application application;
@@ -50,9 +50,9 @@ public final class ApplicationService {
     public List<MyApplication> mine(User user) { return store.applicationsOfCandidate(user.id()); }
 
     public List<JobApplication> forJob(int jobId, User user) {
-        Job job = store.job(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));
+        Job job = store.job(jobId).orElseThrow(() -> ApiException.notFound("Vaga não encontrada"));
         if (job.recruiterId() != user.id()) {
-            throw ApiException.forbidden("Not authorized to view these applications");
+            throw ApiException.forbidden("Você não tem permissão para ver estas candidaturas");
         }
         return store.applicationsOfJob(jobId).stream().map(ja -> ja.candidateName() != null ? ja
                 : new JobApplication(ja.app(), "Candidato #" + ja.app().candidateId())).toList();
@@ -70,9 +70,9 @@ public final class ApplicationService {
     /** O candidato retira a própria candidatura (se não aprovada e sem entrevistas). */
     public void withdraw(int applicationId, User user) {
         Application application = store.application(applicationId)
-                .orElseThrow(() -> ApiException.notFound("Application not found"));
+                .orElseThrow(() -> ApiException.notFound("Candidatura não encontrada"));
         if (application.candidateId() != user.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         if (Model.ACCEPTED.equals(application.status())) {
             throw ApiException.conflict("Candidaturas aprovadas não podem ser retiradas.");
@@ -88,10 +88,10 @@ public final class ApplicationService {
             throw ApiException.unprocessable("status: valor inválido");
         }
         Application application = store.application(applicationId)
-                .orElseThrow(() -> ApiException.notFound("Application not found"));
+                .orElseThrow(() -> ApiException.notFound("Candidatura não encontrada"));
         Job job = store.job(application.jobId()).orElse(null);
         if (job == null || job.recruiterId() != user.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         if (!canTransition(application.status(), status)) {
             throw ApiException.conflict("Não é possível mudar a candidatura de “"
@@ -100,6 +100,6 @@ public final class ApplicationService {
         store.setApplicationStatus(applicationId, status);
         store.userById(application.candidateId()).map(User::email).filter(e -> !e.isEmpty())
                 .ifPresent(email -> notifier.statusChanged(email, job.title(), status));
-        return "Application status updated to " + status;
+        return "Status da candidatura atualizado";
     }
 }
