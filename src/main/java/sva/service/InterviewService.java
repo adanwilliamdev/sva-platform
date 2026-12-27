@@ -22,10 +22,10 @@ public final class InterviewService {
 
     public Interview schedule(User recruiter, int applicationId, Instant when, String location, String notes) {
         Application application = store.application(applicationId)
-                .orElseThrow(() -> ApiException.notFound("Application not found"));
+                .orElseThrow(() -> ApiException.notFound("Candidatura não encontrada"));
         Job job = store.job(application.jobId()).orElse(null);
         if (job == null || job.recruiterId() != recruiter.id()) {
-            throw ApiException.forbidden("Not authorized for this application");
+            throw ApiException.forbidden("Você não tem permissão para esta candidatura");
         }
         if (when.isBefore(Instant.now().minusSeconds(300))) {
             throw ApiException.unprocessable("scheduled_at: a data da entrevista deve estar no futuro");
@@ -57,9 +57,9 @@ public final class InterviewService {
     public List<InterviewView> mine(User user) { return store.interviewsOf(user.id(), user.isRecruiter()); }
 
     public String cancel(int id, User user) {
-        Interview interview = store.interview(id).orElseThrow(() -> ApiException.notFound("Interview not found"));
+        Interview interview = store.interview(id).orElseThrow(() -> ApiException.notFound("Entrevista não encontrada"));
         if (interview.recruiterId() != user.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         if (!store.closeInterview(id, Model.CANCELLED)) {
             throw ApiException.conflict(ALREADY_CLOSED);
@@ -68,9 +68,9 @@ public final class InterviewService {
     }
 
     public String complete(int id, User user) {
-        Interview interview = store.interview(id).orElseThrow(() -> ApiException.notFound("Interview not found"));
+        Interview interview = store.interview(id).orElseThrow(() -> ApiException.notFound("Entrevista não encontrada"));
         if (interview.recruiterId() != user.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         if (!store.closeInterview(id, Model.COMPLETED)) {
             throw ApiException.conflict(ALREADY_CLOSED);
