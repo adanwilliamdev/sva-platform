@@ -75,3 +75,7 @@ CREATE TABLE IF NOT EXISTS messages (
     CONSTRAINT fk_messages_conversation_id_conversations FOREIGN KEY (conversation_id) REFERENCES conversations (id),
     CONSTRAINT fk_messages_sender_id_users FOREIGN KEY (sender_id) REFERENCES users (id));
 CREATE INDEX IF NOT EXISTS ix_messages_conversation_created ON messages (conversation_id, created_at);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    token_hash VARCHAR(64) PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users (id),
+    expires_at TIMESTAMPTZ NOT NULL);
