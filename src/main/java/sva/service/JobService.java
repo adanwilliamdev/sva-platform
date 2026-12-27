@@ -24,7 +24,7 @@ public final class JobService {
             throw ApiException.unprocessable("company: informe de 1 a 255 caracteres");
         }
         if (description.isEmpty()) {
-            throw ApiException.unprocessable("description: String should have at least 1 character");
+            throw ApiException.unprocessable("Informe a descrição");
         }
         return store.insertJob(recruiter.id(), title, company, description, requirements, skills,
                 Lists.blankToNull(location), Lists.blankToNull(salary));
@@ -34,7 +34,7 @@ public final class JobService {
                       String requirements, String skills, String location, String salary) {
         Job current = get(id);
         if (current.recruiterId() != recruiter.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         title = title == null ? "" : title.strip();
         company = company == null ? "" : company.strip();
@@ -46,7 +46,7 @@ public final class JobService {
             throw ApiException.unprocessable("company: informe de 1 a 255 caracteres");
         }
         if (description.isEmpty()) {
-            throw ApiException.unprocessable("description: String should have at least 1 character");
+            throw ApiException.unprocessable("Informe a descrição");
         }
         store.updateJob(id, title, company, description, requirements, skills,
                 Lists.blankToNull(location), Lists.blankToNull(salary));
@@ -73,13 +73,13 @@ public final class JobService {
     public List<Job> listOfRecruiter(User recruiter) { return store.jobsOfRecruiter(recruiter.id()); }
 
     public Job get(int id) {
-        return store.job(id).orElseThrow(() -> ApiException.notFound("Job not found"));
+        return store.job(id).orElseThrow(() -> ApiException.notFound("Vaga não encontrada"));
     }
 
     public String setActive(int id, boolean active, User user) {
         Job job = get(id);
         if (job.recruiterId() != user.id()) {
-            throw ApiException.forbidden("Not authorized");
+            throw ApiException.forbidden("Você não tem permissão para esta ação");
         }
         store.setJobActive(id, active);
         return "Vaga " + (active ? "reativada" : "encerrada") + " com sucesso";
