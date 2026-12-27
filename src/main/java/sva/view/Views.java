@@ -39,6 +39,7 @@ public final class Views {
                 .append("<meta name=\"theme-color\" content=\"#ffffff\">")
                 .append("<title>").append(e(title)).append(" · SVA</title>")
                 .append("<link rel=\"icon\" href=\"/favicon.ico\"><link rel=\"stylesheet\" href=\"/static/style.css\">")
+                .append("<script src=\"/static/app.js\" defer></script>")
                 .append(headExtra).append("</head><body>")
                 .append("<a class=\"skip-link\" href=\"#main\">Pular para o conteúdo</a>");
         sb.append("<header class=\"nav\"><div class=\"nav-inner\"><a class=\"brand\" href=\"/\"><span class=\"dot\">S</span><span>SVA</span></a>")
@@ -806,7 +807,9 @@ public final class Views {
             sb.append("<article class=\"card\"><div class=\"card-head\"><div class=\"card-heading\"><h2 class=\"card-title\">")
                     .append(e(ja.candidateName())).append("</h2><p class=\"card-sub\">Candidatou-se em ")
                     .append(Format.date(a.appliedAt())).append("</p></div><div class=\"cluster nowrap\">").append(scoreCircle(a.scoreOrZero()))
-                    .append(Format.applicationBadge(a.status())).append("</div></div>");
+                    .append(interviewsByApplication.getOrDefault(a.id(), List.of()).stream().anyMatch(iv -> "scheduled".equals(iv.interview().status()))
+                            && !"rejected".equals(a.status()) && !"accepted".equals(a.status())
+                            ? "<span class=\"badge b-interview\">Entrevista</span>" : Format.applicationBadge(a.status())).append("</div></div>");
             List<InterviewView> ivs = interviewsByApplication.getOrDefault(a.id(), List.of());
             boolean canSchedule = "reviewed".equals(a.status()) || "accepted".equals(a.status());
             if (matches.containsKey(a.id()) || !ivs.isEmpty() || canSchedule) {
