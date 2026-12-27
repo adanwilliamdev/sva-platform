@@ -440,3 +440,6 @@ body.loading::after { content: ""; position: fixed; z-index: 60; top: 0; left: 0
 @keyframes loading { from { width: 0; } }
 .b-interview { color: #6d28d9; background: #f5f3ff; border-color: #ddd6fe; }
 .flash-close { float: right; border: 0; background: none; font-size: 1.25rem; line-height: 1; cursor: pointer; color: inherit; }
+/* o marca-texto não pode encobrir as descendentes (g, q) da linha de cima */
+.hero h1 { line-height: 1.2; }
+.hero h1 mark { background: linear-gradient(transparent 18%, #fef9c3 18% 92%, transparent 92%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
