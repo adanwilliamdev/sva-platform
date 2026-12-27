@@ -47,6 +47,15 @@ public final class Notifier {
         executor.submit(() -> sendNow(to, subject, body));
     }
 
+    public void passwordReset(String email, String link) {
+        if (smtp == null && cfg.production()) { // nunca gravar o link no log de produção
+            LOG.warning("Recuperação de senha indisponível: configure SMTP_HOST.");
+            return;
+        }
+        async(email, "Redefinição de senha", "Para criar uma nova senha, acesse (vale por 1 hora):\n" + link
+                + "\n\nSe você não pediu, ignore este e-mail.");
+    }
+
     public void newApplication(String recruiterEmail, String candidateName, String jobTitle, double score) {
         async(recruiterEmail, "Nova candidatura para " + jobTitle,
                 "Olá!\n\n" + candidateName + " se candidatou para a vaga \"" + jobTitle + "\".\n"
