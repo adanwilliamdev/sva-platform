@@ -79,6 +79,26 @@ public final class Store {
                 values (?, ?, ?, ?, ?) returning *""", USER, email, username, hash, fullName, type).orElseThrow();
     }
 
+    public Optional<User> userByEmail(String email) {
+        return db.queryOne("select * from users where email = ?", USER, email);
+    }
+
+    public void insertPasswordReset(String tokenHash, int userId, Instant expires) {
+        db.update("delete from password_resets where user_id = ?", userId);
+        db.update("insert into password_resets (token_hash, user_id, expires_at) values (?, ?, ?)",
+                tokenHash, userId, expires);
+    }
+
+    /** Uso único: o token é apagado na mesma instrução que o valida. */
+    public Optional<Integer> consumePasswordReset(String tokenHash) {
+        return db.queryOne("delete from password_resets where token_hash = ? and expires_at > now() returning user_id",
+                rs -> rs.getInt(1), tokenHash);
+    }
+
+    public void setPassword(int userId, String hash) {
+        db.update("update users set hashed_password = ?, session_version = session_version + 1 where id = ?", hash, userId);
+    }
+
     public void revokeSessions(int userId) {
         db.update("update users set session_version = session_version + 1 where id = ?", userId);
     }
