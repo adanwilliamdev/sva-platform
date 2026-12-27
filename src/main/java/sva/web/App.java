@@ -86,6 +86,19 @@ public final class App {
                     .header("Content-Disposition", "attachment; filename*=UTF-8''" + name);
         });
 
+        r.get("/profile", req -> Response.html(Views.profile(req, req.requireUser())));
+        r.post("/profile/delete", req -> {
+            User user = req.requireUser();
+            if (!sva.security.Passwords.matches(req.param("password", ""), user.hashedPassword())) {
+                return Flash.error("/profile", "Senha incorreta. A conta não foi excluída.");
+            }
+            List<Resume> files = store.resumesOfUser(user.id());
+            store.deleteAccount(user.id());
+            var processor = new FileProcessor(cfg);
+            files.stream().map(Resume::fileUrl).filter(f -> f != null && !f.isEmpty()).forEach(processor::delete);
+            return Flash.ok("/", "Sua conta e seus dados foram excluídos.").clearCookie(Server.TOKEN_COOKIE);
+        });
+
         r.get("/jobs", this::jobsPage);
         r.get("/jobs/{id}", this::jobDetail);
         r.post("/jobs/{id}/apply", this::apply);
