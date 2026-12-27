@@ -17,11 +17,16 @@
     const out = $('form', user);
     if (out) {
       const menu = el('details', { className: 'user-menu' }, el('summary', { ariaLabel: 'Menu do usuário' }, chip));
-      menu.append(out); user.append(menu);
+      const profile = $('.profile-link', user);
+      menu.append(...[profile, out].filter(Boolean)); user.append(menu);
       addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
       addEventListener('click', e => { if (!menu.contains(e.target)) menu.open = false; });
     }
   }
+
+  // fechar avisos
+  $$('.flash').forEach(f => f.append(button('×', 'flash-close', () => f.remove())));
+  $$('.flash-close').forEach(b => b.ariaLabel = 'Fechar aviso');
 
   // atalhos de busca
   const bar = $('form.toolbar[action="/jobs"], .card.toolbar');
