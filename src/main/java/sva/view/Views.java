@@ -293,7 +293,23 @@ public final class Views {
                 + field("Senha", "password", input("password", "password", "", "Digite sua senha", true)
                         .replace("<input ", "<input autocomplete=\"current-password\" "), null)
                 + "<button class=\"btn lg block\" type=\"submit\">Entrar</button></form>"
+                + "<p class=\"auth-foot small\"><a href=\"/forgot-password\">Esqueci minha senha</a></p>"
                 + "<p class=\"auth-foot muted small\">Não tem uma conta? <a href=\"/register\">Cadastre-se</a></p></div>"));
+    }
+
+    public static String forgotPassword(Request req) {
+        return page(req, "Recuperar senha", container("narrow", "<div class=\"card\"><h1>Recuperar senha</h1>"
+                + "<form class=\"form\" method=\"post\" action=\"/forgot-password\">"
+                + field("E-mail da conta", "email", input("email", "email", "", "voce@exemplo.com", true), null)
+                + "<button class=\"btn lg block\" type=\"submit\">Enviar link</button></form></div>"));
+    }
+
+    public static String resetPassword(Request req, String token) {
+        return page(req, "Nova senha", container("narrow", "<div class=\"card\"><h1>Criar nova senha</h1>"
+                + "<form class=\"form\" method=\"post\" action=\"/reset-password\">"
+                + "<input type=\"hidden\" name=\"token\" value=\"" + e(token) + "\">"
+                + field("Nova senha", "password", input("password", "password", "", "Mínimo de 6 caracteres", true), null)
+                + "<button class=\"btn lg block\" type=\"submit\">Salvar senha</button></form></div>"));
     }
 
     public static String register(Request req, Map<String, String> v, String error) {
@@ -562,6 +578,7 @@ public final class Views {
         sb.append(metaItem("calendar", "Criado em " + Format.date(r.createdAt())));
         if (r.fileName() != null) {
             sb.append(metaItem("clip", r.fileName()));
+            sb.append("<a class=\"btn outline sm\" href=\"/resumes/").append(r.id()).append("/file\">Baixar arquivo</a>");
         }
         sb.append("</div></div></div>");
         List<String> skills = Lists.parse(r.skills());
