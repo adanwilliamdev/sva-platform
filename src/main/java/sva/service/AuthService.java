@@ -9,8 +9,8 @@ import sva.security.Jwt;
 import sva.security.Passwords;
 
 public final class AuthService {
-    static final String DUPLICATE = "Email or username already registered";
-    static final String BAD_CREDENTIALS = "Incorrect username or password";
+    static final String DUPLICATE = "E-mail ou usuário já cadastrado";
+    static final String BAD_CREDENTIALS = "Usuário ou senha incorretos";
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final Store store;
@@ -71,9 +71,38 @@ public final class AuthService {
             throw ApiException.unauthorized(BAD_CREDENTIALS);
         }
         if (!user.active()) {
-            throw ApiException.unauthorized("Inactive user");
+            throw ApiException.unauthorized("Conta desativada");
         }
         return jwt.create(user.username(), user.sessionVersion());
+    }
+
+    /** Não revela se o e-mail existe: quem chama mostra sempre a mesma resposta. */
+    public void requestPasswordReset(String email, String baseUrl, Notifier notifier) {
+        store.userByEmail(email.strip().toLowerCase()).filter(User::active).ifPresent(user -> {
+            byte[] random = new byte[32];
+            new java.security.SecureRandom().nextBytes(random);
+            String token = java.util.HexFormat.of().formatHex(random);
+            store.insertPasswordReset(sha256(token), user.id(), java.time.Instant.now().plusSeconds(3600));
+            notifier.passwordReset(user.email(), baseUrl + "/reset-password?token=" + token);
+        });
+    }
+
+    public void resetPassword(String token, String password) {
+        if (password.length() < 6 || Passwords.tooLong(password)) {
+            throw ApiException.unprocessable("A senha deve ter de 6 a 128 caracteres");
+        }
+        int userId = store.consumePasswordReset(sha256(token))
+                .orElseThrow(() -> ApiException.badRequest("Link inválido ou expirado. Peça um novo."));
+        store.setPassword(userId, Passwords.hash(password));
+    }
+
+    private static String sha256(String text) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public java.util.Optional<User> userFromToken(String token) {
