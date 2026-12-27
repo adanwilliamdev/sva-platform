@@ -59,6 +59,12 @@ public final class Format {
         return "<span class=\"score " + band + "\">" + p + "%</span>";
     }
 
+    public static String relative(Instant t) {
+        long min = Math.max(0, java.time.Duration.between(t, Instant.now()).toMinutes());
+        return min < 1 ? "agora" : min < 60 ? "há " + min + " min" : min < 1440 ? "há " + min / 60 + " h"
+                : min < 10080 ? "há " + min / 1440 + " d" : date(t);
+    }
+
     public static String applicationLabel(String status) { return APPLICATION_LABEL.getOrDefault(status, status); }
 
     public static String interviewLabel(String status) { return INTERVIEW_LABEL.getOrDefault(status, status); }
