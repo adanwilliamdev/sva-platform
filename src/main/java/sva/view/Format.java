@@ -53,6 +53,12 @@ public final class Format {
 
     public static long pct(double score) { return Math.round(score); }
 
+    public static String score(double score) {
+        long p = pct(score);
+        String band = p >= 75 ? "high" : p >= 50 ? "mid" : "low";
+        return "<span class=\"score " + band + "\">" + p + "%</span>";
+    }
+
     public static String applicationLabel(String status) { return APPLICATION_LABEL.getOrDefault(status, status); }
 
     public static String interviewLabel(String status) { return INTERVIEW_LABEL.getOrDefault(status, status); }
@@ -62,7 +68,7 @@ public final class Format {
             case "accepted" -> "b-success";
             case "rejected" -> "b-danger";
             case "reviewed" -> "b-info";
-            default -> "b-warning";
+            default -> "b-muted";
         };
         return "<span class=\"badge " + cls + "\">" + e(applicationLabel(status)) + "</span>";
     }
