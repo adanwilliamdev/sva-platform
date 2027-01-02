@@ -1,8 +1,16 @@
+FROM node:24-alpine AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+RUN npm run build
+
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY src ./src
+COPY --from=web /web/dist/frontend/browser ./src/main/resources/app
 RUN mvn -q -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
