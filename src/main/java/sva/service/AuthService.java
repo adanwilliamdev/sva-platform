@@ -5,7 +5,6 @@ import sva.db.Db;
 import sva.db.Model;
 import sva.db.Model.User;
 import sva.db.Store;
-import sva.security.Jwt;
 import sva.security.Passwords;
 
 public final class AuthService {
@@ -14,12 +13,10 @@ public final class AuthService {
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final Store store;
-    private final Jwt jwt;
     private volatile String dummyHash;
 
-    public AuthService(Store store, Jwt jwt) {
+    public AuthService(Store store) {
         this.store = store;
-        this.jwt = jwt;
     }
 
     /** E-mail ainda não confirmado (a senha estava correta). */
@@ -91,8 +88,8 @@ public final class AuthService {
         }
     }
 
-    /** Valida as credenciais e devolve o token de sessão. */
-    public String login(String username, String password) {
+    /** Valida as credenciais; a sessão é criada pelo Spring Security. */
+    public User authenticate(String username, String password) {
         if (username == null || username.isBlank() || password == null || password.isEmpty()) {
             throw ApiException.unauthorized(BAD_CREDENTIALS);
         }
@@ -113,7 +110,7 @@ public final class AuthService {
         if (!user.emailVerified()) {
             throw new UnverifiedEmail(user);
         }
-        return jwt.create(user.username(), user.sessionVersion());
+        return user;
     }
 
     /** Não revela se o e-mail existe: quem chama mostra sempre a mesma resposta. */
@@ -141,21 +138,6 @@ public final class AuthService {
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    public java.util.Optional<User> userFromToken(String token) {
-        return jwt.claims(token).flatMap(c -> store.userByUsername(c.subject())
-                .filter(u -> u.active() && u.sessionVersion() == c.version()));
-    }
-
-    /** Novo token se o atual já passou da metade da validade (o chamador garante que o usuário é válido). */
-    public java.util.Optional<String> renewal(String token) {
-        return jwt.claims(token).filter(jwt::stale).map(c -> jwt.create(c.subject(), c.version()));
-    }
-
-    /** Encerra todas as sessões do usuário (em todos os dispositivos). */
-    public void logout(User user) {
-        store.revokeSessions(user.id());
     }
 
     private String dummyHash() {
