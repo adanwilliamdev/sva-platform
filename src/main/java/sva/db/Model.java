@@ -19,10 +19,11 @@ public final class Model {
     public static final String CANCELLED = "cancelled";
 
     public record User(int id, String email, String username, String hashedPassword, String fullName,
-                       String userType, boolean active, Instant createdAt, int sessionVersion) {
+                       String userType, boolean active, Instant createdAt, int sessionVersion,
+                       boolean emailVerified, boolean approved) {
         public User(int id, String email, String username, String hashedPassword, String fullName,
                     String userType, boolean active, Instant createdAt) {
-            this(id, email, username, hashedPassword, fullName, userType, active, createdAt, 0);
+            this(id, email, username, hashedPassword, fullName, userType, active, createdAt, 0, true, true);
         }
         public boolean isRecruiter() { return RECRUITER.equals(userType); }
         public boolean isCandidate() { return CANDIDATE.equals(userType); }
