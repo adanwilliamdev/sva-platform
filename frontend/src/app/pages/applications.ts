@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Api, Interview, LABELS, Match, When } from '../shared';
+import { Api, Interview, LABELS, Match, STATUS_BADGE, When, scoreLevel } from '../shared';
 
 interface Mine {
   id: number;
@@ -22,14 +22,14 @@ interface Mine {
     <main class="container">
       <h1>Minhas Candidaturas</h1>
       @if (result(); as r) {
-        <div class="grid grid-cards uniform">
+        <div class="grid grid-cards">
           @for (a of r.items; track a.id) {
             <article class="card">
               <h2 class="card-title">{{ a.title }}</h2>
               <p class="card-sub">{{ a.company }} · {{ a.location }}</p>
               <p>
-                <strong>{{ a.score.toFixed(0) }}%</strong>
-                <span class="badge b-info">{{ labels[a.status] }}</span>
+                <span class="score" [class]="level(a.score)">{{ a.score.toFixed(0) }}%</span>
+                <span class="badge" [class]="badge[a.status]">{{ labels[a.status] }}</span>
                 @if (a.interviewing) {
                   <span class="badge b-interview">Entrevista</span>
                 }
@@ -45,7 +45,9 @@ interface Mine {
               </div>
             </article>
           } @empty {
-            <p>Nenhuma candidatura ainda. <a routerLink="/jobs">Buscar vagas</a></p>
+            <p class="card empty">
+              Nenhuma candidatura ainda. <a routerLink="/jobs">Buscar vagas</a>
+            </p>
           }
         </div>
         <nav class="pager">
@@ -73,6 +75,8 @@ interface Mine {
 })
 export class Applications {
   protected readonly labels = LABELS;
+  protected readonly badge = STATUS_BADGE;
+  protected readonly level = scoreLevel;
   private readonly api = inject(Api);
   readonly result = signal<{ items: Mine[]; page: number; pages: number } | null>(null);
 
@@ -160,8 +164,8 @@ interface ReceivedPage {
               <h2 class="card-title">{{ a.candidateName }}</h2>
               <p class="card-sub">
                 Candidatou-se em {{ a.appliedAt | when }} ·
-                <strong>{{ a.score.toFixed(0) }}%</strong>
-                <span class="badge b-info">{{ labels[a.status] }}</span>
+                <span class="score" [class]="level(a.score)">{{ a.score.toFixed(0) }}%</span>
+                <span class="badge" [class]="badge[a.status]">{{ labels[a.status] }}</span>
               </p>
               @if (a.match; as m) {
                 <ul class="chips">
@@ -180,7 +184,7 @@ interface ReceivedPage {
               @for (i of a.interviews; track i.id) {
                 <p class="small">
                   {{ i.scheduledAt | when: true }} {{ i.location }}
-                  <span class="badge b-info">{{ labels[i.status] }}</span>
+                  <span class="badge" [class]="badge[i.status]">{{ labels[i.status] }}</span>
                   @if (i.status === 'scheduled') {
                     <button
                       class="btn secondary sm"
@@ -233,7 +237,9 @@ interface ReceivedPage {
               </div>
             </article>
           } @empty {
-            <p>Nenhuma candidatura encontrada. <a routerLink="/post-job">Publicar vaga</a></p>
+            <p class="card empty">
+              Nenhuma candidatura encontrada. <a routerLink="/post-job">Publicar vaga</a>
+            </p>
           }
         </div>
         <nav class="pager">
@@ -261,6 +267,8 @@ interface ReceivedPage {
 })
 export class Received {
   protected readonly labels = LABELS;
+  protected readonly badge = STATUS_BADGE;
+  protected readonly level = scoreLevel;
   protected readonly filters = ['', 'pending', 'reviewed', 'interview', 'accepted', 'rejected'];
   private readonly api = inject(Api);
   private readonly router = inject(Router);
