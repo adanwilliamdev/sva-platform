@@ -242,7 +242,7 @@ public final class App {
         } else {
             List<Job> found = new ArrayList<>(store.searchJobs(q, loc, 500, 0));
             if (min != null) {
-                found.removeIf(j -> salaryFloor(j.salaryRange()) < min);
+                found.removeIf(j -> Salary.floor(j.salaryRange()) < min);
             }
             if (byMatch) {
                 Map<Integer, Double> score = new HashMap<>();
@@ -259,11 +259,6 @@ public final class App {
                     found.size(), current, size, q, loc);
         }
         return Response.html(Views.jobs(req, result, mine, applied));
-    }
-
-    private static long salaryFloor(String text) {
-        var m = java.util.regex.Pattern.compile("\\d[\\d.]*").matcher(text == null ? "" : text);
-        return m.find() ? Long.parseLong(m.group().replace(".", "")) : 0;
     }
 
     private Response jobDetail(Request req) {
