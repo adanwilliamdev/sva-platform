@@ -91,9 +91,9 @@ public final class AuthService {
         if (password.length() < 6 || Passwords.tooLong(password)) {
             throw ApiException.unprocessable("A senha deve ter de 6 a 128 caracteres");
         }
-        int userId = store.consumePasswordReset(sha256(token))
-                .orElseThrow(() -> ApiException.badRequest("Link inválido ou expirado. Peça um novo."));
-        store.setPassword(userId, Passwords.hash(password));
+        if (!store.resetPassword(sha256(token), Passwords.hash(password))) {
+            throw ApiException.badRequest("Link inválido ou expirado. Peça um novo.");
+        }
     }
 
     private static String sha256(String text) {
