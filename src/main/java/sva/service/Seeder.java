@@ -84,9 +84,9 @@ public final class Seeder {
             if (index++ < 5) { // o candidato de demonstração se candidata às 5 primeiras, com status variados
                 Application application = store.insertApplication(job.id(), candidate.id(), resume.id(), result.score());
                 if (index == 2) {
-                    store.setApplicationStatus(application.id(), Model.REVIEWED);
+                    store.setApplicationStatus(application.id(), Model.PENDING, Model.REVIEWED);
                 } else if (index == 5) {
-                    store.setApplicationStatus(application.id(), Model.REJECTED);
+                    store.setApplicationStatus(application.id(), Model.PENDING, Model.REJECTED);
                 }
             }
             LOG.info("  ✅ " + job.title() + ": " + result.score() + "%");
