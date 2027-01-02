@@ -1,7 +1,8 @@
 package sva.db;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,12 +12,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import org.flywaydb.core.Flyway;
 
-/** Acesso JDBC mínimo: pool de conexões próprio + helpers de consulta. Só JDK (+ driver do PostgreSQL). */
+/** Acesso JDBC mínimo: pool HikariCP, migrações Flyway, transações e helpers de consulta. */
 public final class Db implements AutoCloseable {
 
     @FunctionalInterface
@@ -24,70 +23,70 @@ public final class Db implements AutoCloseable {
         T map(ResultSet rs) throws SQLException;
     }
 
-    private final String url;
-    private final String user;
-    private final String password;
-    private final int max;
-    private final BlockingQueue<Connection> idle;
-    private final AtomicInteger created = new AtomicInteger();
+    private final HikariDataSource pool;
+    /** Conexão da transação em andamento nesta thread, se houver. */
+    private final ThreadLocal<Connection> current = new ThreadLocal<>();
 
     public Db(String url, String user, String password, int poolSize) {
-        this.url = url;
-        this.user = user;
-        this.password = password;
-        this.max = Math.max(1, poolSize);
-        this.idle = new ArrayBlockingQueue<>(max);
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl(url);
+        config.setUsername(user);
+        config.setPassword(password);
+        config.setMaximumPoolSize(Math.max(1, poolSize));
+        config.setMinimumIdle(1);
+        config.setConnectionTimeout(3000);
+        config.setInitializationFailTimeout(-1); // a aplicação sobe e /health acusa o banco fora
+        this.pool = new HikariDataSource(config);
     }
 
-    private Connection borrow() throws SQLException {
+    /** Aplica as migrações pendentes de {@code resources/db/migration}. */
+    public void migrate() {
+        Flyway.configure().dataSource(pool).locations("classpath:db/migration")
+                .baselineOnMigrate(true).baselineVersion("0").load().migrate();
+    }
+
+    @FunctionalInterface
+    private interface Work<T> {
+        T run(Connection c) throws SQLException;
+    }
+
+    private <T> T with(Work<T> work) {
+        Connection bound = current.get();
         try {
-            while (true) {
-                Connection c = idle.poll();
-                if (c != null) {
-                    if (c.isValid(1)) {
-                        return c;
-                    }
-                    discard(c);
-                    continue;
-                }
-                if (created.incrementAndGet() <= max) {
-                    try {
-                        Connection fresh = DriverManager.getConnection(url, user, password);
-                        fresh.setAutoCommit(true);
-                        return fresh;
-                    } catch (SQLException e) {
-                        created.decrementAndGet();
-                        throw e;
-                    }
-                }
-                created.decrementAndGet();
-                c = idle.poll(10, TimeUnit.SECONDS);
-                if (c == null) {
-                    throw new SQLException("Pool de conexões esgotado");
-                }
-                if (c.isValid(1)) {
-                    return c;
-                }
-                discard(c);
+            if (bound != null) {
+                return work.run(bound);
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new SQLException("Interrompido aguardando conexão", e);
+            try (Connection c = pool.getConnection()) {
+                return work.run(c);
+            }
+        } catch (SQLException e) {
+            throw new DbException(e);
         }
     }
 
-    private void discard(Connection c) {
-        created.decrementAndGet();
-        try {
-            c.close();
-        } catch (SQLException ignored) {
-            // conexão já inválida
+    /** Executa {@code body} numa transação: confirma no fim, desfaz se lançar exceção. */
+    public <T> T transaction(Supplier<T> body) {
+        if (current.get() != null) {
+            return body.get(); // já dentro de uma transação
         }
-    }
-
-    private void giveBack(Connection c) {
-        if (!idle.offer(c)) {
-            discard(c);
+        try (Connection c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            current.set(c);
+            boolean done = false;
+            try {
+                T result = body.get();
+                c.commit();
+                done = true;
+                return result;
+            } finally {
+                current.remove();
+                if (!done) {
+                    c.rollback();
+                }
+                c.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new DbException(e);
         }
     }
 
@@ -102,9 +101,7 @@ public final class Db implements AutoCloseable {
     }
 
     public <T> List<T> query(String sql, RowMapper<T> mapper, Object... params) {
-        Connection c = null;
-        try {
-            c = borrow();
+        return with(c -> {
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 bind(ps, params);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -115,13 +112,7 @@ public final class Db implements AutoCloseable {
                     return out;
                 }
             }
-        } catch (SQLException e) {
-            throw new DbException(e);
-        } finally {
-            if (c != null) {
-                giveBack(c);
-            }
-        }
+        });
     }
 
     public <T> Optional<T> queryOne(String sql, RowMapper<T> mapper, Object... params) {
@@ -131,42 +122,12 @@ public final class Db implements AutoCloseable {
 
     /** INSERT/UPDATE/DELETE; devolve o número de linhas afetadas. */
     public int update(String sql, Object... params) {
-        Connection c = null;
-        try {
-            c = borrow();
+        return with(c -> {
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 bind(ps, params);
                 return ps.executeUpdate();
             }
-        } catch (SQLException e) {
-            throw new DbException(e);
-        } finally {
-            if (c != null) {
-                giveBack(c);
-            }
-        }
-    }
-
-    /** Executa um script com vários comandos (usado para o schema). */
-    public void executeScript(String script) {
-        Connection c = null;
-        try {
-            c = borrow();
-            try (var st = c.createStatement()) {
-                for (String stmt : script.split(";\\s*(\\r?\\n|$)")) {
-                    String s = stmt.lines().filter(l -> !l.strip().startsWith("--")).reduce("", (a, b) -> a + b + "\n").strip();
-                    if (!s.isEmpty()) {
-                        st.execute(s);
-                    }
-                }
-            }
-        } catch (SQLException e) {
-            throw new DbException(e);
-        } finally {
-            if (c != null) {
-                giveBack(c);
-            }
-        }
+        });
     }
 
     public boolean ping() {
@@ -179,10 +140,7 @@ public final class Db implements AutoCloseable {
 
     @Override
     public void close() {
-        Connection c;
-        while ((c = idle.poll()) != null) {
-            discard(c);
-        }
+        pool.close();
     }
 
     /** Violação de constraint única/FK (SQLSTATE 23xxx). */
