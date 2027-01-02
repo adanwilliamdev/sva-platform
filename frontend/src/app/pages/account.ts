@@ -15,7 +15,7 @@ import { SessionService } from '../session/session.service';
           <p class="hero-lead">
             Conectamos candidatos e recrutadores com um matching que mostra o porquê de cada score.
           </p>
-          <div class="cluster center">
+          <div class="cluster">
             @if (session.user()) {
               <a class="btn lg" routerLink="/dashboard">Ir para o Dashboard</a>
             } @else {
@@ -26,26 +26,30 @@ import { SessionService } from '../session/session.service';
         </div>
       </section>
       @if (stats(); as s) {
-        <section class="grid grid-stats uniform">
+        <section class="grid grid-stats">
           <div class="card stat">
-            <span class="stat-value">{{ s.activeJobs }}</span
-            ><span class="stat-label">vagas ativas</span>
+            <span class="stat-value">{{ s.activeJobs }}</span><span class="stat-label"
+              >vagas ativas</span
+            >
           </div>
           <div class="card stat">
-            <span class="stat-value">{{ s.candidates }}</span
-            ><span class="stat-label">candidatos</span>
+            <span class="stat-value">{{ s.candidates }}</span><span class="stat-label"
+              >candidatos</span
+            >
           </div>
           <div class="card stat">
-            <span class="stat-value">{{ s.recruiters }}</span
-            ><span class="stat-label">recrutadores</span>
+            <span class="stat-value">{{ s.recruiters }}</span><span class="stat-label"
+              >recrutadores</span
+            >
           </div>
           <div class="card stat">
-            <span class="stat-value">{{ s.applications }}</span
-            ><span class="stat-label">candidaturas</span>
+            <span class="stat-value">{{ s.applications }}</span><span class="stat-label"
+              >candidaturas</span
+            >
           </div>
         </section>
       }
-      <section class="grid grid-features uniform">
+      <section class="grid grid-features">
         <div class="card">
           <h2>Compatibilidade explicável</h2>
           <p class="muted small">Mostra o que casa e o que falta.</p>
@@ -223,8 +227,8 @@ export class VerifyEmail {
         <div class="card">
           <h1>Meu perfil</h1>
           <p>
-            <strong>{{ user.fullName }}</strong
-            ><br />{{ user.email }}<br />Usuário: {{ user.username }}
+            <strong>{{ user.fullName }}</strong><br />{{ user.email }}<br />Usuário:
+            {{ user.username }}
           </p>
         </div>
         @if (user.admin) {
