@@ -27,7 +27,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
-        return path.startsWith("/static/") || path.equals("/favicon.ico");
+        return path.startsWith("/static/") || path.startsWith("/app/") || path.equals("/favicon.ico");
     }
 
     @Override
@@ -45,17 +45,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
         if (wait > 0) {
             response.setHeader("Retry-After", String.valueOf(wait));
-            write(response, 429, "Muitas requisições. Tente novamente em " + wait + "s.");
+            write(request, response, 429, "Muitas requisições. Tente novamente em " + wait + "s.");
             return;
         }
         if (request.getContentLengthLong() > cfg.maxUploadBytes() + 1024 * 1024) {
-            write(response, 413, "Arquivo muito grande. Limite de " + cfg.maxUploadMb() + "MB.");
+            write(request, response, 413, "Arquivo muito grande. Limite de " + cfg.maxUploadMb() + "MB.");
             return;
         }
         chain.doFilter(request, response);
     }
 
-    private static void write(HttpServletResponse response, int status, String message) throws IOException {
+    private static void write(HttpServletRequest request, HttpServletResponse response, int status, String message)
+            throws IOException {
+        if (Web.wantsJson(request)) {
+            Web.writeJson(response, status, message);
+            return;
+        }
         response.setStatus(status);
         response.setContentType("text/html;charset=UTF-8");
         response.getOutputStream().write(Layout.error(null, status, message).getBytes(StandardCharsets.UTF_8));
