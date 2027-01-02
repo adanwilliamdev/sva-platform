@@ -26,6 +26,7 @@ public final class JobService {
         if (description.isEmpty()) {
             throw ApiException.unprocessable("Informe a descrição");
         }
+        checkOptionalLengths(location, salary);
         return store.insertJob(recruiter.id(), title, company, description, requirements, skills,
                 Lists.blankToNull(location), Lists.blankToNull(salary));
     }
@@ -48,9 +49,20 @@ public final class JobService {
         if (description.isEmpty()) {
             throw ApiException.unprocessable("Informe a descrição");
         }
+        checkOptionalLengths(location, salary);
         store.updateJob(id, title, company, description, requirements, skills,
                 Lists.blankToNull(location), Lists.blankToNull(salary));
         return get(id);
+    }
+
+    /** Limites das colunas VARCHAR(255): sem isso o banco recusa e a página responde 500. */
+    static void checkOptionalLengths(String location, String salary) {
+        if (location != null && location.strip().length() > 255) {
+            throw ApiException.unprocessable("location: no máximo 255 caracteres");
+        }
+        if (salary != null && salary.strip().length() > 255) {
+            throw ApiException.unprocessable("salary_range: no máximo 255 caracteres");
+        }
     }
 
     public sva.db.Model.PlatformStats stats() { return store.platformStats(); }
