@@ -60,6 +60,21 @@ export const LABELS: Record<string, string> = {
   cancelled: 'Cancelada',
 };
 
+export const STATUS_BADGE: Record<string, string> = {
+  pending: 'b-warning',
+  reviewed: 'b-info',
+  interview: 'b-interview',
+  accepted: 'b-success',
+  rejected: 'b-danger',
+  scheduled: 'b-interview',
+  completed: 'b-success',
+  cancelled: 'b-muted',
+};
+
+export function scoreLevel(score: number): 'high' | 'mid' | 'low' {
+  return score >= 70 ? 'high' : score >= 40 ? 'mid' : 'low';
+}
+
 /** Chamadas à API com os avisos de sucesso e erro. */
 @Injectable({ providedIn: 'root' })
 export class Api {
