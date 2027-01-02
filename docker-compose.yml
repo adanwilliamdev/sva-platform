@@ -27,6 +27,12 @@ services:
       RUN_SEED: ${RUN_SEED:-false}
       APP_URL: ${APP_URL:-http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@sva-platform.local}
     ports: ["8080:8080"]
     volumes: [uploads:/app/uploads]
     depends_on:
