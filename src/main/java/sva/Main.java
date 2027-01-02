@@ -1,25 +1,25 @@
 package sva;
 
 import java.nio.file.Files;
-import java.util.logging.Level;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.logging.Logger;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ApplicationContextInitializer;
+import org.springframework.context.support.GenericApplicationContext;
 import sva.db.Db;
 import sva.db.Store;
-import sva.security.Jwt;
-import sva.service.*;
+import sva.service.Seeder;
 import sva.view.Format;
-import sva.web.App;
-import sva.web.Server;
 
-/** Ponto de entrada: monta as dependências manualmente (sem framework) e sobe o servidor. */
-public final class Main {
+/** Ponto de entrada: prepara o banco e sobe a aplicação Spring Boot. */
+@SpringBootApplication
+public class Main {
     private static final Logger LOG = Logger.getLogger(Main.class.getName());
-
-    private Main() {}
 
     public static void main(String[] args) throws Exception {
         Config cfg = Config.fromEnv();
-        Format.zone(cfg.notificationTz());
         Files.createDirectories(cfg.uploadDir().resolve("resumes"));
 
         Db db = new Db(cfg.dbUrl(), cfg.dbUser(), cfg.dbPassword(), cfg.dbPoolSize());
@@ -37,22 +37,40 @@ public final class Main {
         if (cfg.runSeed()) {
             Seeder.run(store);
         }
+        application(cfg, db).run(args);
+    }
 
-        Jwt jwt = new Jwt(cfg.secretKey(), cfg.tokenMinutes());
-        Notifier notifier = new Notifier(cfg);
-        AuthService auth = new AuthService(store, jwt);
-        ChatService chatService = new ChatService(store);
-        App app = new App(cfg, store, auth, new JobService(store),
-                new ResumeService(store, new FileProcessor(cfg), cfg.security().maxResumesPerUser()), new ApplicationService(store, notifier),
-                new InterviewService(store, notifier), chatService, new AnalyticsService(store), new MatchService(store),
-                new AccountService(store, new FileProcessor(cfg)), notifier);
+    /** Monta a aplicação sem tocar no banco (os testes usam um {@link Db} próprio). */
+    public static SpringApplication application(Config cfg, Db db) {
+        Format.zone(cfg.notificationTz());
+        SpringApplication app = new SpringApplication(Main.class);
+        app.setDefaultProperties(properties(cfg));
+        app.addInitializers((ApplicationContextInitializer<GenericApplicationContext>) context -> {
+            context.registerBean(Config.class, () -> cfg);
+            context.registerBean(Db.class, () -> db, definition -> definition.setDestroyMethodName("close"));
+        });
+        return app;
+    }
 
-        Server server = new Server(cfg, auth, app.routes()).unread(chatService::unread);
-        server.start();
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            LOG.log(Level.INFO, "Encerrando…");
-            server.stop();
-            db.close();
-        }));
+    private static Map<String, Object> properties(Config cfg) {
+        Map<String, Object> p = new HashMap<>();
+        p.put("server.port", cfg.port());
+        p.put("spring.threads.virtual.enabled", true);
+        p.put("spring.mvc.static-path-pattern", "/static/**");
+        p.put("spring.web.resources.cache.period", "3600s");
+        // folga para os demais campos; o limite exato do arquivo é conferido pelo serviço
+        p.put("spring.servlet.multipart.max-file-size", (cfg.maxUploadMb() + 1) + "MB");
+        p.put("spring.servlet.multipart.max-request-size", (cfg.maxUploadMb() + 2) + "MB");
+        p.put("server.tomcat.max-swallow-size", "20MB");
+        p.put("server.servlet.session.timeout", cfg.tokenMinutes() + "m");
+        p.put("server.servlet.session.tracking-modes", "cookie");
+        p.put("server.servlet.session.cookie.name", "sva_session");
+        p.put("server.servlet.session.cookie.http-only", true);
+        p.put("server.servlet.session.cookie.same-site", "lax");
+        p.put("server.servlet.session.cookie.secure", cfg.production());
+        if (Boolean.parseBoolean(System.getenv().getOrDefault("TRUST_PROXY", "false"))) {
+            p.put("server.forward-headers-strategy", "native");
+        }
+        return p;
     }
 }
