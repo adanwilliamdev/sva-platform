@@ -14,8 +14,15 @@ import sva.Config;
 import sva.db.Model.*;
 import sva.db.Store;
 import sva.service.*;
+import sva.view.AdminViews;
 import sva.view.Format;
-import sva.view.Views;
+import sva.view.Layout;
+import sva.view.ApplicationViews;
+import sva.view.AuthViews;
+import sva.view.ChatViews;
+import sva.view.DashboardViews;
+import sva.view.JobViews;
+import sva.view.ResumeViews;
 
 /** Rotas da aplicação: liga requisições HTTP aos serviços e às views. */
 public final class App {
@@ -29,10 +36,14 @@ public final class App {
     private final ChatService chat;
     private final AnalyticsService analytics;
     private final MatchService match;
+    private final AccountService account;
+    private final Notifier notifier;
 
     public App(Config cfg, Store store, AuthService auth, JobService jobs, ResumeService resumes,
                ApplicationService applications, InterviewService interviews, ChatService chat,
-               AnalyticsService analytics, MatchService match) {
+               AnalyticsService analytics, MatchService match, AccountService account, Notifier notifier) {
+        this.account = account;
+        this.notifier = notifier;
         this.cfg = cfg;
         this.store = store;
         this.auth = auth;
@@ -45,15 +56,46 @@ public final class App {
         this.match = match;
     }
 
+    /** Tentativas de senha por conta, independentemente do IP. */
+    private final RateLimiter accounts = new RateLimiter();
+
+    private static String accountKey(String username) {
+        String key = username.strip().toLowerCase(java.util.Locale.ROOT);
+        return key.substring(0, Math.min(key.length(), 64));
+    }
+
+    private void checkAccountLimit(String username) {
+        long wait = accounts.check("account", accountKey(username), cfg.security().accountLimit());
+        if (wait > 0) {
+            throw new ApiException(429, "Muitas tentativas nesta conta. Tente novamente em " + wait + "s.");
+        }
+    }
+
+    private String baseUrl() {
+        return System.getenv().getOrDefault("APP_URL", "http://localhost:" + cfg.port());
+    }
+
+    private boolean isAdmin(User user) {
+        return user.emailVerified() && cfg.security().adminEmails().contains(user.email());
+    }
+
+    private User requireAdmin(Request req) {
+        User user = req.requireUser();
+        if (!isAdmin(user)) {
+            throw ApiException.notFound("Página não encontrada");
+        }
+        return user;
+    }
+
     public Router routes() {
         Router r = new Router();
-        r.get("/", req -> Response.html(Views.home(req, safeStats())));
+        r.get("/", req -> Response.html(AuthViews.home(req, safeStats())));
         r.get("/health", this::health);
 
-        r.get("/login", req -> req.user() != null ? Response.redirect("/dashboard") : Response.html(Views.login(req, "", null)));
+        r.get("/login", req -> req.user() != null ? Response.redirect("/dashboard") : Response.html(AuthViews.login(req, "", null)));
         r.post("/login", this::login);
         r.get("/register", req -> req.user() != null ? Response.redirect("/dashboard")
-                : Response.html(Views.register(req, Map.of(), null)));
+                : Response.html(AuthViews.register(req, Map.of(), null)));
         r.post("/register", this::register);
         r.post("/logout", req -> {
             if (req.user() != null) {
@@ -62,16 +104,36 @@ public final class App {
             return Response.redirect("/").clearCookie(Server.TOKEN_COOKIE);
         });
 
-        r.get("/forgot-password", req -> Response.html(Views.forgotPassword(req)));
+        r.get("/forgot-password", req -> Response.html(AuthViews.forgotPassword(req)));
         r.post("/forgot-password", req -> {
-            String base = System.getenv().getOrDefault("APP_URL", "http://localhost:" + cfg.port());
-            auth.requestPasswordReset(req.param("email", ""), base, new Notifier(cfg));
+            auth.requestPasswordReset(req.param("email", ""), baseUrl(), notifier);
             return Flash.ok("/login", "Se o e-mail estiver cadastrado, você receberá o link em instantes.");
         });
-        r.get("/reset-password", req -> Response.html(Views.resetPassword(req, req.query.getOrDefault("token", ""))));
+        r.get("/reset-password", req -> Response.html(AuthViews.resetPassword(req, req.query.getOrDefault("token", ""))));
         r.post("/reset-password", req -> {
             auth.resetPassword(req.param("token", ""), req.param("password", ""));
             return Flash.ok("/login", "Senha alterada. Entre com a nova senha.");
+        });
+
+        r.get("/verify-email", req -> Response.html(AuthViews.verifyEmail(req, req.query.getOrDefault("token", ""))));
+        r.post("/verify-email", req -> {
+            auth.verifyEmail(req.param("token", ""));
+            return Flash.ok("/login", "E-mail confirmado. Você já pode entrar.");
+        });
+
+        r.get("/admin/recruiters", req -> {
+            requireAdmin(req);
+            return Response.html(AdminViews.recruiters(req, store.pendingRecruiters()));
+        });
+        r.post("/admin/recruiters/{id}/approve", req -> {
+            requireAdmin(req);
+            boolean done = store.approveRecruiter(req.pathInt("id"));
+            return Flash.ok("/admin/recruiters", done ? "Recrutador aprovado" : "Nada a aprovar");
+        });
+        r.post("/admin/recruiters/{id}/reject", req -> {
+            requireAdmin(req);
+            boolean done = store.rejectRecruiter(req.pathInt("id"));
+            return Flash.ok("/admin/recruiters", done ? "Cadastro recusado" : "Nada a recusar");
         });
 
         r.get("/resumes/{id}/file", req -> {
@@ -86,17 +148,20 @@ public final class App {
                     .header("Content-Disposition", "attachment; filename*=UTF-8''" + name);
         });
 
-        r.get("/profile", req -> Response.html(Views.profile(req, req.requireUser())));
+        r.get("/profile", req -> {
+            User user = req.requireUser();
+            return Response.html(AuthViews.profile(req, user, isAdmin(user)));
+        });
         r.post("/profile/delete", req -> {
             User user = req.requireUser();
-            if (!sva.security.Passwords.matches(req.param("password", ""), user.hashedPassword())) {
-                return Flash.error("/profile", "Senha incorreta. A conta não foi excluída.");
+            checkAccountLimit(user.username());
+            try {
+                account.delete(user, req.param("password", ""));
+            } catch (ApiException e) {
+                return Flash.error("/profile", e.getMessage());
             }
-            List<Resume> files = store.resumesOfUser(user.id());
-            store.deleteAccount(user.id());
-            var processor = new FileProcessor(cfg);
-            files.stream().map(Resume::fileUrl).filter(f -> f != null && !f.isEmpty()).forEach(processor::delete);
-            return Flash.ok("/", "Sua conta e seus dados foram excluídos.").clearCookie(Server.TOKEN_COOKIE);
+            return Flash.ok("/", user.isRecruiter() ? "Sua conta foi encerrada e seus dados pessoais removidos."
+                    : "Sua conta e seus dados foram excluídos.").clearCookie(Server.TOKEN_COOKIE);
         });
 
         r.get("/jobs", this::jobsPage);
@@ -105,8 +170,8 @@ public final class App {
         r.post("/jobs/{id}/close", req -> toggleJob(req, false));
         r.post("/jobs/{id}/reopen", req -> toggleJob(req, true));
         r.get("/post-job", req -> {
-            req.requireRecruiter();
-            return Response.html(Views.postJob(req, Map.of(), null));
+            JobService.requireApproved(req.requireRecruiter());
+            return Response.html(JobViews.postJob(req, Map.of(), null));
         });
         r.post("/post-job", this::postJob);
         r.get("/jobs/{id}/edit", req -> {
@@ -115,13 +180,13 @@ public final class App {
             if (job.recruiterId() != user.id()) {
                 throw ApiException.forbidden("Você não tem permissão para esta ação");
             }
-            return Response.html(Views.editJob(req, job, Views.jobValues(job), null));
+            return Response.html(JobViews.editJob(req, job, JobViews.jobValues(job), null));
         });
         r.post("/jobs/{id}/edit", this::editJob);
 
         r.get("/dashboard", this::dashboard);
 
-        r.get("/resume", req -> Response.html(Views.resumes(req, resumes.listMine(req.requireCandidate()), Map.of(), null)));
+        r.get("/resume", req -> Response.html(ResumeViews.resumes(req, resumes.listMine(req.requireCandidate()), Map.of(), null)));
         r.post("/resume", this::createResume);
         r.post("/resume/{id}/delete", req -> {
             resumes.delete(req.pathInt("id"), req.requireCandidate());
@@ -131,7 +196,7 @@ public final class App {
             User user = req.requireUser();
             Resume resume = resumes.get(req.pathInt("id"), user);
             String owner = store.userById(resume.userId()).map(User::fullName).orElse(null);
-            return Response.html(Views.resumeDetail(req, resume, owner));
+            return Response.html(ResumeViews.resumeDetail(req, resume, owner));
         });
 
         r.get("/applications", this::applicationsPage);
@@ -157,12 +222,14 @@ public final class App {
 
         r.get("/chat", req -> {
             User user = req.requireUser();
-            return Response.html(Views.chat(req, chat.list(user), null));
+            return Response.html(ChatViews.chat(req, chat.list(user), null));
         });
         r.get("/chat/{id}", this::chatPage);
         r.get("/chat/{id}/messages", req -> {
             User user = req.requireUser();
-            return Response.html(Views.chatMessages(req, chat.open(req.pathInt("id"), user), user.id()));
+            Integer before = req.intParam("before");
+            var slice = chat.open(req.pathInt("id"), user, before);
+            return Response.html(ChatViews.chatMessages(req, slice.messages(), user.id(), slice.olderThan(), before != null));
         });
         r.post("/chat/{id}/send", req -> {
             int id = req.pathInt("id");
@@ -201,11 +268,16 @@ public final class App {
     private Response login(Request req) {
         String username = req.param("username", "");
         try {
+            checkAccountLimit(username);
             String token = auth.login(username, req.param("password", ""));
+            accounts.reset("account", accountKey(username));
             return Flash.ok("/dashboard", "Login realizado com sucesso! 🎉")
                     .cookie(Server.TOKEN_COOKIE, token, tokenSeconds(), cfg.production());
+        } catch (AuthService.UnverifiedEmail e) {
+            auth.sendVerification(e.user(), baseUrl(), notifier);
+            return Response.html(e.status(), AuthViews.login(req, username, e.getMessage()));
         } catch (ApiException e) {
-            return Response.html(e.status(), Views.login(req, username, e.getMessage()));
+            return Response.html(e.status(), AuthViews.login(req, username, e.getMessage()));
         }
     }
 
@@ -215,11 +287,12 @@ public final class App {
             values.put(k, req.param(k, ""));
         }
         try {
-            auth.register(values.get("email"), values.get("username"), values.get("full_name"),
+            User user = auth.register(values.get("email"), values.get("username"), values.get("full_name"),
                     req.param("password", ""), values.get("user_type"));
-            return Flash.ok("/login", "Conta criada com sucesso! Faça login para continuar.");
+            auth.sendVerification(user, baseUrl(), notifier);
+            return Flash.ok("/login", "Conta criada! Confirme o e-mail pelo link que enviamos.");
         } catch (ApiException e) {
-            return Response.html(e.status(), Views.register(req, values, e.getMessage()));
+            return Response.html(e.status(), AuthViews.register(req, values, e.getMessage()));
         }
     }
 
@@ -232,33 +305,10 @@ public final class App {
             applications.mine(user).forEach(m -> applied.add(m.app().jobId()));
         }
         Integer page = req.intParam("page");
-        String q = req.param("q", "").strip(), loc = req.param("location", "").strip();
-        int wanted = page == null ? 1 : page;
-        Integer min = req.intParam("salary");
-        boolean byMatch = "match".equals(req.param("sort", "")) && !mine.isEmpty();
-        Page<Job> result;
-        if (min == null && !byMatch) {
-            result = jobs.search(q, loc, wanted);
-        } else {
-            List<Job> found = new ArrayList<>(store.searchJobs(q, loc, 500, 0));
-            if (min != null) {
-                found.removeIf(j -> Salary.floor(j.salaryRange()) < min);
-            }
-            if (byMatch) {
-                Map<Integer, Double> score = new HashMap<>();
-                for (Job j : found) {
-                    for (Resume r : mine) {
-                        score.merge(j.id(), MatchService.compute(r, j).score(), Math::max);
-                    }
-                }
-                found.sort(java.util.Comparator.comparingDouble((Job j) -> score.get(j.id())).reversed());
-            }
-            int size = JobService.PAGE_SIZE;
-            int current = Math.max(1, Math.min(wanted, (found.size() + size - 1) / size));
-            result = new Page<>(found.subList(Math.min((current - 1) * size, found.size()), Math.min(current * size, found.size())),
-                    found.size(), current, size, q, loc);
-        }
-        return Response.html(Views.jobs(req, result, mine, applied));
+        boolean byMatch = "match".equals(req.param("sort", ""));
+        Page<Job> result = jobs.search(req.param("q", ""), req.param("location", ""), page == null ? 1 : page,
+                req.intParam("salary"), byMatch ? mine : List.of());
+        return Response.html(JobViews.jobs(req, result, mine, applied));
     }
 
     private Response jobDetail(Request req) {
@@ -277,7 +327,7 @@ public final class App {
                 preview = match.preview(user, job.id(), selected);
             }
         }
-        return Response.html(Views.jobDetail(req, job, mine, appliedStatus, selected, preview));
+        return Response.html(JobViews.jobDetail(req, job, mine, appliedStatus, selected, preview));
     }
 
     private Response apply(Request req) {
@@ -307,7 +357,7 @@ public final class App {
                     values.get("location"), values.get("salary_range"));
             return Flash.ok("/dashboard", "Vaga publicada com sucesso! 🎉");
         } catch (ApiException e) {
-            return Response.html(e.status(), Views.postJob(req, values, e.getMessage()));
+            return Response.html(e.status(), JobViews.postJob(req, values, e.getMessage()));
         }
     }
 
@@ -325,7 +375,7 @@ public final class App {
             return Flash.ok("/jobs/" + id, "Vaga atualizada com sucesso!");
         } catch (ApiException e) {
             if (e.status() == 422) {
-                return Response.html(e.status(), Views.editJob(req, jobs.get(id), values, e.getMessage()));
+                return Response.html(e.status(), JobViews.editJob(req, jobs.get(id), values, e.getMessage()));
             }
             throw e;
         }
@@ -334,9 +384,9 @@ public final class App {
     private Response dashboard(Request req) {
         User user = req.requireUser();
         if (user.isRecruiter()) {
-            return Response.html(Views.recruiterDashboard(req, analytics.recruiter(user), interviews.mine(user)));
+            return Response.html(DashboardViews.recruiterDashboard(req, analytics.recruiter(user), interviews.mine(user)));
         }
-        return Response.html(Views.candidateDashboard(req, resumes.listMine(user), applications.mine(user), interviews.mine(user)));
+        return Response.html(DashboardViews.candidateDashboard(req, resumes.listMine(user), applications.mine(user), interviews.mine(user)));
     }
 
     private Response createResume(Request req) {
@@ -352,16 +402,31 @@ public final class App {
                     file == null ? null : file.fileName(), file == null ? null : file.content());
             return Flash.ok("/resume", "Currículo salvo com sucesso!");
         } catch (ApiException e) {
-            return Response.html(e.status(), Views.resumes(req, resumes.listMine(user), values, e.getMessage()));
+            return Response.html(e.status(), ResumeViews.resumes(req, resumes.listMine(user), values, e.getMessage()));
         }
+    }
+
+    private static final int APPLICATIONS_PER_PAGE = 20;
+
+    private static <T> Page<T> paginate(List<T> all, Integer wanted) {
+        int pages = Math.max(1, (all.size() + APPLICATIONS_PER_PAGE - 1) / APPLICATIONS_PER_PAGE);
+        int current = Math.min(wanted == null ? 1 : wanted, pages);
+        int from = (current - 1) * APPLICATIONS_PER_PAGE;
+        return new Page<>(all.subList(from, Math.min(from + APPLICATIONS_PER_PAGE, all.size())), all.size(),
+                current, APPLICATIONS_PER_PAGE, "", "");
     }
 
     private Response applicationsPage(Request req) {
         User user = req.requireUser();
         if (user.isCandidate()) {
-            return Response.html(Views.candidateApplications(req, applications.mine(user), interviews.mine(user).stream()
+            List<MyApplication> newestFirst = new ArrayList<>(applications.mine(user));
+            java.util.Collections.reverse(newestFirst);
+            Page<MyApplication> page = paginate(newestFirst, req.intParam("page"));
+            Set<Integer> interviewing = interviews.mine(user).stream()
                     .filter(iv -> "scheduled".equals(iv.interview().status())).map(iv -> iv.interview().applicationId())
-                    .collect(Collectors.toSet())));
+                    .collect(Collectors.toSet());
+            return Response.html(ApplicationViews.candidateApplications(req, page.items(), interviewing, page.total(),
+                    Layout.pageNav("/applications?page=", page)));
         }
         List<Job> mine = jobs.listOfRecruiter(user);
         Integer wanted = req.intParam("jobId");
@@ -372,22 +437,31 @@ public final class App {
         } else if (!mine.isEmpty()) {
             current = mine.stream().filter(Job::active).findFirst().orElse(mine.get(0));
         }
-        String statusFilter = req.param("status", "");
+        String requested = req.param("status", "");
+        String statusFilter = Set.of("pending", "reviewed", "interview", "accepted", "rejected").contains(requested)
+                ? requested : "";
         List<JobApplication> all = current == null ? List.of() : applications.forJob(current.id(), user);
         Map<Integer, List<InterviewView>> byApplication = interviews.mine(user).stream()
                 .collect(Collectors.groupingBy(iv -> iv.interview().applicationId()));
-        List<JobApplication> apps = all.stream()
+        List<JobApplication> filtered = all.stream()
                 .filter(ja -> statusFilter.isEmpty() || (statusFilter.equals("interview")
                         ? byApplication.getOrDefault(ja.app().id(), List.of()).stream().anyMatch(iv -> "scheduled".equals(iv.interview().status()))
                         : ja.app().status().equals(statusFilter)))
                 .sorted(java.util.Comparator.comparingDouble((JobApplication ja) -> ja.app().scoreOrZero()).reversed())
                 .toList();
+        Page<JobApplication> page = paginate(filtered, req.intParam("page"));
+        Map<Integer, Resume> found = store.resumesByIds(page.items().stream().map(ja -> ja.app().resumeId()).toList());
         Map<Integer, sva.matcher.AiMatcher.MatchResult> matches = new HashMap<>();
-        for (JobApplication ja : apps) {
-            store.resume(ja.app().resumeId()).ifPresent(r -> matches.put(ja.app().id(), MatchService.compute(r, mine.stream()
-                    .filter(j -> j.id() == ja.app().jobId()).findFirst().orElseThrow())));
+        for (JobApplication ja : page.items()) {
+            Resume resume = found.get(ja.app().resumeId());
+            if (resume != null) {
+                matches.put(ja.app().id(), MatchService.compute(resume, current));
+            }
         }
-        return Response.html(Views.recruiterApplications(req, mine, current, apps, all, statusFilter, byApplication, matches, cfg.notificationTz()));
+        String base = current == null ? "" : "/applications?jobId=" + current.id()
+                + (statusFilter.isEmpty() ? "" : "&status=" + statusFilter) + "&page=";
+        return Response.html(ApplicationViews.recruiterApplications(req, mine, current, page.items(), all, statusFilter,
+                byApplication, matches, cfg.notificationTz(), page.total(), Layout.pageNav(base, page)));
     }
 
     private Response scheduleInterview(Request req) {
@@ -416,7 +490,7 @@ public final class App {
         chat.participantConversation(id, user.id());
         List<ConversationView> list = chat.list(user);
         ConversationView current = list.stream().filter(c -> c.id() == id).findFirst().orElse(null);
-        return Response.html(Views.chat(req, list, current));
+        return Response.html(ChatViews.chat(req, list, current));
     }
 
     // ------------------------------------------------------------------ utilidades
