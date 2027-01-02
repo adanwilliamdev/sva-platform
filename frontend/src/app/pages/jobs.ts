@@ -48,7 +48,7 @@ interface JobPage {
       </form>
       @if (result(); as r) {
         <p class="result-count">{{ r.total }} vaga(s)</p>
-        <div class="grid grid-cards uniform">
+        <div class="grid grid-cards">
           @for (job of r.items; track job.id) {
             <article class="card">
               <h2 class="card-title">
@@ -81,7 +81,7 @@ interface JobPage {
               </div>
             </article>
           } @empty {
-            <p>Nenhuma vaga encontrada.</p>
+            <p class="card empty">Nenhuma vaga encontrada.</p>
           }
         </div>
         <nav class="pager">
