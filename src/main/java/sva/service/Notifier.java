@@ -27,7 +27,15 @@ public final class Notifier {
     }
 
     public boolean sendNow(String to, String subject, String body) {
-        if (!cfg.notificationsEnabled() || to == null || to.isBlank()) {
+        if (!cfg.notificationsEnabled()) {
+            return false;
+        }
+        return deliver(to, subject, body);
+    }
+
+    /** E-mails da conta (confirmação, senha) saem mesmo com as notificações desligadas. */
+    private boolean deliver(String to, String subject, String body) {
+        if (to == null || to.isBlank()) {
             return false;
         }
         if (smtp == null) {
@@ -48,12 +56,21 @@ public final class Notifier {
     }
 
     public void passwordReset(String email, String link) {
-        if (smtp == null && cfg.production()) { // nunca gravar o link no log de produção
-            LOG.warning("Recuperação de senha indisponível: configure SMTP_HOST.");
+        account(email, "Redefinição de senha", "Para criar uma nova senha, acesse (vale por 1 hora):\n" + link
+                + "\n\nSe você não pediu, ignore este e-mail.");
+    }
+
+    public void emailVerification(String email, String link) {
+        account(email, "Confirme seu e-mail", "Para ativar sua conta, acesse (vale por 24 horas):\n" + link
+                + "\n\nSe você não se cadastrou, ignore este e-mail.");
+    }
+
+    private void account(String email, String subject, String body) {
+        if (smtp == null && cfg.production()) { // nunca gravar links secretos no log de produção
+            LOG.warning("E-mails de conta indisponíveis: configure SMTP_HOST.");
             return;
         }
-        async(email, "Redefinição de senha", "Para criar uma nova senha, acesse (vale por 1 hora):\n" + link
-                + "\n\nSe você não pediu, ignore este e-mail.");
+        executor.submit(() -> deliver(email, subject, body));
     }
 
     public void newApplication(String recruiterEmail, String candidateName, String jobTitle, double score) {
