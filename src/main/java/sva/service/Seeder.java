@@ -67,7 +67,9 @@ public final class Seeder {
         }
         String hash = Passwords.hash("123456");
         User recruiter = store.insertUser("recrutador@teste.com", "recrutador", hash, "Recrutador Teste", Model.RECRUITER);
+        store.trustUser(recruiter.id());
         User candidate = store.insertUser("adan@teste.com", "adan", hash, "Adan William", Model.CANDIDATE);
+        store.trustUser(candidate.id());
         Resume resume = store.insertResume(candidate.id(), "Desenvolvedor Java",
                 Lists.toJson(List.of("Java", "Spring Boot", "React", "SQL", "JavaScript", "Docker", "AWS")),
                 Lists.toJson(List.of("Empresa XPTO - Desenvolvedor Java (2022-2024)")),
