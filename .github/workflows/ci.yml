@@ -46,7 +46,6 @@ jobs:
         env:
           DB_URL: jdbc:postgresql://localhost:5432/sva_db
           RUN_SEED: "true"
-          SECRET_KEY: ci_secret_key_com_mais_de_trinta_e_dois_caracteres
           PORT: "8080"
         run: |
           java -jar target/sva.jar &
