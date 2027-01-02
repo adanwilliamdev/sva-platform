@@ -22,7 +22,6 @@ import sva.db.Model.Job;
 import sva.db.Model.Resume;
 import sva.db.Model.User;
 import sva.db.Store;
-import sva.security.Jwt;
 import sva.service.*;
 
 /**
@@ -54,7 +53,7 @@ class IntegrationTest {
         db.migrate();
         store = new Store(db);
         store.ensureSingleScheduledInterviewIndex();
-        Config cfg = new Config("test", "0123456789abcdef0123456789abcdef", 30, 0, "", "", "", 1,
+        Config cfg = new Config("test", 30, 0, "", "", "", 1,
                 Path.of("target/uploads"), 5, List.of(".pdf", ".docx"), new Config.Rate(100, 60),
                 new Config.Rate(100, 60), false, "America/Sao_Paulo",
                 new Config.Smtp("", 587, "", "", "x@y.z"), false,
@@ -67,7 +66,7 @@ class IntegrationTest {
         resumes = new ResumeService(store, files, 2);
         accounts = new AccountService(store, files);
         chat = new ChatService(store);
-        auth = new AuthService(store, new Jwt(cfg.secretKey(), 30));
+        auth = new AuthService(store);
     }
 
     @AfterAll
@@ -142,7 +141,7 @@ class IntegrationTest {
         User removed = store.userById(recruiter.id()).orElseThrow();
         assertEquals("Conta excluída", removed.fullName());
         assertFalse(removed.email().equals(recruiter.email()));
-        assertThrows(ApiException.class, () -> auth.login(recruiter.username(), "segredo123"));
+        assertThrows(ApiException.class, () -> auth.authenticate(recruiter.username(), "segredo123"));
     }
 
     @Test
@@ -160,7 +159,7 @@ class IntegrationTest {
     void unverifiedAndUnapprovedAccountsAreBlocked() {
         String id = UUID.randomUUID().toString().substring(0, 12);
         User created = auth.register(id + "@teste.com", id, "Nova", "segredo123", Model.RECRUITER);
-        assertThrows(AuthService.UnverifiedEmail.class, () -> auth.login(id, "segredo123"));
+        assertThrows(AuthService.UnverifiedEmail.class, () -> auth.authenticate(id, "segredo123"));
         assertFalse(store.approveRecruiter(created.id()), "não aprova sem e-mail confirmado");
 
         store.insertEmailVerification("t" + id, created.id(), Instant.now().plusSeconds(60));
