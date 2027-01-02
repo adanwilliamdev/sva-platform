@@ -25,6 +25,10 @@ public final class RateLimiter {
         return Math.max(1, (w.resetAtMillis() - now + 999) / 1000);
     }
 
+    public void reset(String scope, String key) {
+        windows.remove(scope + ":" + key);
+    }
+
     private void sweep(long now) {
         if (now - lastSweep < 60_000) {
             return;
