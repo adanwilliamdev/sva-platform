@@ -89,14 +89,17 @@ public final class Store {
                 tokenHash, userId, expires);
     }
 
-    /** Uso único: o token é apagado na mesma instrução que o valida. */
-    public Optional<Integer> consumePasswordReset(String tokenHash) {
-        return db.queryOne("delete from password_resets where token_hash = ? and expires_at > now() returning user_id",
-                rs -> rs.getInt(1), tokenHash);
-    }
-
-    public void setPassword(int userId, String hash) {
-        db.update("update users set hashed_password = ?, session_version = session_version + 1 where id = ?", hash, userId);
+    /**
+     * Consome o token (uso único), troca a senha e encerra as sessões numa só instrução, portanto atômica:
+     * se a troca falhar, o token continua válido. Devolve {@code false} se o link é inválido ou expirou.
+     */
+    public boolean resetPassword(String tokenHash, String passwordHash) {
+        return db.queryOne("""
+                with t as (delete from password_resets where token_hash = ? and expires_at > now()
+                           returning user_id)
+                update users set hashed_password = ?, session_version = session_version + 1
+                  from t where users.id = t.user_id
+                returning users.id""", rs -> 1, tokenHash, passwordHash).isPresent();
     }
 
     /** Apaga a conta e tudo ligado a ela num único comando (atômico). */
@@ -263,8 +266,9 @@ public final class Store {
                 applicationId).orElse(0);
     }
 
-    public void setApplicationStatus(int id, String status) {
-        db.update("update applications set status = ? where id = ?", status, id);
+    /** Só muda se o status ainda for {@code from}; devolve {@code false} se outra requisição mudou antes. */
+    public boolean setApplicationStatus(int id, String from, String to) {
+        return db.update("update applications set status = ? where id = ? and status = ?", to, id, from) == 1;
     }
 
     public List<MyApplication> applicationsOfCandidate(int candidateId) {
