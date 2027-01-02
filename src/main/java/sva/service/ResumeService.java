@@ -36,14 +36,37 @@ public final class ResumeService {
             } catch (IOException e) {
                 throw new IllegalStateException("Falha ao gravar o arquivo enviado", e);
             }
-            rawText = files.extractText(fileName, content);
-            storedName = fileName.substring(Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1);
+            storedName = shortName(fileName);
         }
-        if (rawText.isEmpty() && skills != null && !skills.isEmpty()) {
-            rawText = AiMatcher.textFromSkills(skills);
+        try {
+            if (fileUrl != null) {
+                rawText = files.extractText(fileName, content);
+            }
+            if (rawText.isEmpty() && skills != null && !skills.isEmpty()) {
+                rawText = AiMatcher.textFromSkills(skills);
+            }
+            return store.insertResume(candidate.id(), cleanTitle, skills, experience, education,
+                    rawText.replace("\u0000", ""), fileUrl, storedName);
+        } catch (RuntimeException | Error e) { // sem registro no banco, o arquivo ficaria órfão
+            if (fileUrl != null) {
+                files.delete(fileUrl);
+            }
+            throw e;
         }
-        return store.insertResume(candidate.id(), cleanTitle, skills, experience, education,
-                rawText.replace("\u0000", ""), fileUrl, storedName);
+    }
+
+    /** Nome sem diretórios e dentro do limite da coluna (255), preservando a extensão. */
+    static String shortName(String fileName) {
+        String name = fileName.substring(Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1);
+        if (name.length() <= 255) {
+            return name;
+        }
+        String extension = FileProcessor.extension(name);
+        int end = 255 - extension.length();
+        if (Character.isHighSurrogate(name.charAt(end - 1))) {
+            end--; // não corta um emoji ao meio
+        }
+        return name.substring(0, end) + extension;
     }
 
     public List<Resume> listMine(User user) { return store.resumesOfUser(user.id()); }
