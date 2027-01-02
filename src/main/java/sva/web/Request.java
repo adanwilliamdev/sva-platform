@@ -1,36 +1,21 @@
 package sva.web;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 import sva.db.Model.User;
 import sva.service.ApiException;
 
-/** Requisição já interpretada: query, formulário (urlencoded/multipart), cookies e usuário autenticado. */
+/** O que as views e os controllers precisam saber da requisição atual. */
 public final class Request {
-
-    public record FilePart(String field, String fileName, String contentType, byte[] content) {}
-
     public final String method;
     public final String path;
     public final String ip;
-    public final Map<String, String> query = new HashMap<>();
-    public final Map<String, List<String>> form = new HashMap<>();
-    public final List<FilePart> files = new ArrayList<>();
-    public final Map<String, String> cookies = new HashMap<>();
-    public final Map<String, String> headers = new HashMap<>();
-    public final Map<String, String> pathParams = new HashMap<>();
     private final Supplier<User> userSupplier;
     private User user;
     private boolean userLoaded;
-    /** Mensagem flash recebida (tipo|texto), já decodificada. */
+    /** Mensagem de uma só exibição (tipo|texto). */
     public String flash;
-    /** Token CSRF desta sessão de navegador (cookie sva_csrf, repetido como campo _csrf nos formulários). */
+    /** Token CSRF emitido pelo Spring Security (campo _csrf dos formulários). */
     public String csrf;
-    /** Verdadeiro se o token acabou de ser gerado nesta requisição (ainda não está no cookie do navegador). */
-    public boolean csrfIsNew;
     /** Conta mensagens não lidas do usuário (para o menu). */
     public java.util.function.ToLongFunction<User> unreadFn = u -> 0;
 
@@ -49,9 +34,6 @@ public final class Request {
         }
         return user;
     }
-
-    /** Usuário só se já foi resolvido nesta requisição (não consulta o banco). */
-    public User userIfLoaded() { return userLoaded ? user : null; }
 
     public long unread() {
         User u = user();
@@ -89,38 +71,7 @@ public final class Request {
         return u;
     }
 
-    /** Campo do formulário (ou, se ausente, da query string). */
-    public String param(String name) {
-        List<String> v = form.get(name);
-        if (v != null && !v.isEmpty()) {
-            return v.get(0);
-        }
-        return query.get(name);
-    }
-
-    public String param(String name, String fallback) {
-        String v = param(name);
-        return v == null ? fallback : v;
-    }
-
-    public Integer intParam(String name) {
-        return parseInt(param(name));
-    }
-
-    public int pathInt(String name) {
-        Integer v = parseInt(pathParams.get(name));
-        if (v == null) {
-            throw ApiException.notFound("Página não encontrada");
-        }
-        return v;
-    }
-
-    public FilePart file(String field) {
-        return files.stream().filter(f -> f.field().equals(field)).findFirst().orElse(null);
-    }
-
-    public boolean isPost() { return "POST".equals(method); }
-
+    /** Inteiro positivo ou {@code null}. */
     static Integer parseInt(String s) {
         if (s == null) {
             return null;
@@ -131,5 +82,14 @@ public final class Request {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /** Identificador vindo do caminho; inválido é 404. */
+    static int id(String s) {
+        Integer v = parseInt(s);
+        if (v == null) {
+            throw ApiException.notFound("Página não encontrada");
+        }
+        return v;
     }
 }
