@@ -17,13 +17,13 @@ import { SessionService } from './session/session.service';
       <div class="nav-inner">
         <a class="brand" routerLink="/"><span class="dot">S</span><span>SVA</span></a>
         <nav class="nav-links" aria-label="Principal">
-          <a routerLink="/jobs" routerLinkActive="active">Vagas</a>
+          <a routerLink="/jobs" routerLinkActive ariaCurrentWhenActive="page">Vagas</a>
           @if (session.user()) {
-            <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+            <a routerLink="/dashboard" routerLinkActive ariaCurrentWhenActive="page">Dashboard</a>
             @if (session.user()?.type === 'candidate') {
-              <a routerLink="/resume" routerLinkActive="active">Currículos</a>
+              <a routerLink="/resume" routerLinkActive ariaCurrentWhenActive="page">Currículos</a>
             }
-            <a routerLink="/chat" routerLinkActive="active">
+            <a routerLink="/chat" routerLinkActive ariaCurrentWhenActive="page">
               Mensagens
               @if (session.unread() > 0) {
                 <span class="badge b-warning">{{ session.unread() }}</span>
@@ -33,7 +33,9 @@ import { SessionService } from './session/session.service';
         </nav>
         <div class="nav-user">
           @if (session.user(); as user) {
-            <a class="small" routerLink="/profile">{{ user.fullName }}</a>
+            <a class="who" routerLink="/profile" routerLinkActive ariaCurrentWhenActive="page">{{
+              user.fullName
+            }}</a>
             <button class="btn ghost sm" type="button" (click)="logout()">Sair</button>
           } @else {
             <a class="btn ghost sm" routerLink="/login">Entrar</a>
