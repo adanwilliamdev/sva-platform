@@ -7,7 +7,7 @@
 
 Plataforma de recrutamento que conecta candidatos e recrutadores com **compatibilidade explicável** entre currículos e vagas: cada score mostra quais habilidades foram atendidas e quais faltam.
 
-Escrita em **Java 21**, sem framework web: backend, HTML renderizado no servidor e persistência via JDBC em uma única aplicação.
+Escrita em **Java 21** com **Spring Boot** (Spring MVC e Spring Security): backend, HTML renderizado no servidor e persistência via JDBC em uma única aplicação.
 
 ![Página inicial](docs/screenshots/01-inicio.png)
 
@@ -68,7 +68,7 @@ As demais variáveis estão documentadas em [`.env.example`](.env.example).
 | Recrutador | `recrutador` | `123456` |
 | Candidato | `adan` | `123456` |
 
-> Use apenas em ambiente local. Em produção, mantenha `RUN_SEED=false` e defina um `SECRET_KEY` próprio.
+> Use apenas em ambiente local. Em produção, mantenha `RUN_SEED=false`.
 
 ## Funcionalidades
 
@@ -118,31 +118,30 @@ Cada habilidade da vaga é procurada no **campo de habilidades** e no **texto ex
 
 ## Segurança
 
-- Autenticação com JWT em cookie `HttpOnly` e `SameSite=Lax`, com renovação deslizante.
+- Login por formulário do Spring Security, com sessão expirando por inatividade; logout e troca de senha encerram as sessões em todos os dispositivos.
 - Sair encerra as sessões do usuário em todos os dispositivos.
-- O segredo de exemplo nunca é usado: sem `SECRET_KEY`, produção não inicia e os demais ambientes geram um aleatório.
+- Sessão no servidor com Spring Security (cookie HttpOnly, SameSite=Lax; Secure em produção) e CSRF. As sessões ficam em memória: rode uma única instância ou adicione o Spring Session.
 - Senhas com PBKDF2-HMAC-SHA256 (600 mil iterações; hashes antigos são atualizados no login).
-- Proteção CSRF (double-submit cookie) e validação de `Origin`/`Referer`.
+- CSRF do Spring Security em todos os formulários e controle de acesso por perfil.
 - Content Security Policy, cabeçalhos de segurança e escape de HTML.
 - Rate limiting por IP (geral, login e cadastro) e por conta (tentativas de senha).
 - Confirmação de e-mail e aprovação de recrutadores; validação do conteúdo e limites de tamanho dos envios.
 - HSTS em produção.
-- Rate limiting e controle de acesso por perfil.
 
 ## Arquitetura
 
 | Pacote | Responsabilidade |
 |---|---|
-| `sva.web` | Servidor HTTP, rotas, multipart, CSRF, cabeçalhos e rate limiting |
+| `sva.web` | Controllers, segurança e filtros (Spring) |
 | `sva.view` | Renderização HTML, formatação e escape |
 | `sva.service` | Regras de negócio, currículos e notificações |
 | `sva.db` | Pool JDBC, consultas e modelos |
-| `sva.security` | JWT e hash de senhas |
+| `sva.security` | Hash de senhas |
 | `sva.matcher` | Compatibilidade entre currículos e vagas |
 
 As migrações (`src/main/resources/db/migration`) são aplicadas pelo Flyway na inicialização; o pool de conexões é o HikariCP. A saúde da aplicação é exposta em `GET /health` (503 quando o banco está fora). A busca de vagas usa a extensão `unaccent` do PostgreSQL (incluída na imagem oficial), criada na inicialização.
 
-**Dependências de produção:** PostgreSQL JDBC Driver, Apache PDFBox, HikariCP, Flyway e SLF4J. Testes com JUnit 5 e Testcontainers (precisa de Docker).
+**Dependências de produção:** Spring Boot (Web MVC e Security), PostgreSQL JDBC Driver, Apache PDFBox, HikariCP e Flyway. Testes com JUnit e Testcontainers (precisa de Docker).
 
 ### Contas
 
