@@ -77,12 +77,20 @@ public class SecurityConfig {
                 .formLogin(f -> f
                         .loginPage("/login")
                         .successHandler((req, res, authentication) -> {
+                            if (Web.wantsJson(req)) {
+                                res.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                                return;
+                            }
                             Web.flash(req, "ok", "Login realizado com sucesso! 🎉");
                             res.sendRedirect("/dashboard");
                         })
                         .failureHandler((req, res, e) -> {
                             if (e instanceof Unverified unverified) {
                                 auth.sendVerification(unverified.user, AccountController.baseUrl(cfg), notifier);
+                            }
+                            if (Web.wantsJson(req)) {
+                                Web.writeJson(res, 401, e.getMessage());
+                                return;
                             }
                             Web.flash(req, "error", e.getMessage());
                             res.sendRedirect("/login");
@@ -93,13 +101,27 @@ public class SecurityConfig {
                                 store.revokeSessions(p.id()); // encerra em todos os dispositivos
                             }
                         })
-                        .logoutSuccessHandler((req, res, authentication) -> res.sendRedirect("/")))
+                        .logoutSuccessHandler((req, res, authentication) -> {
+                            if (Web.wantsJson(req)) {
+                                res.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                            } else {
+                                res.sendRedirect("/");
+                            }
+                        }))
                 .exceptionHandling(x -> x
                         .authenticationEntryPoint((req, res, e) -> {
+                            if (Web.wantsJson(req)) {
+                                Web.writeJson(res, 401, "Faça login para continuar");
+                                return;
+                            }
                             Web.flash(req, "error", "Faça login para continuar");
                             res.sendRedirect("/login");
                         })
                         .accessDeniedHandler((req, res, e) -> {
+                            if (Web.wantsJson(req)) {
+                                Web.writeJson(res, 403, "A sessão expirou. Tente novamente.");
+                                return;
+                            }
                             Web.flash(req, "error",
                                     "A sessão do formulário expirou. Recarregue a página e tente novamente.");
                             res.setStatus(HttpServletResponse.SC_SEE_OTHER);
