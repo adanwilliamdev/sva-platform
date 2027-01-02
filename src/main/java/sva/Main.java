@@ -1,6 +1,5 @@
 package sva;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -24,9 +23,7 @@ public final class Main {
         Files.createDirectories(cfg.uploadDir().resolve("resumes"));
 
         Db db = new Db(cfg.dbUrl(), cfg.dbUser(), cfg.dbPassword(), cfg.dbPoolSize());
-        try (var in = Main.class.getResourceAsStream("/schema.sql")) {
-            db.executeScript(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-        }
+        db.migrate();
         Store store = new Store(db);
         try {
             store.ensureSingleScheduledInterviewIndex();
@@ -46,8 +43,9 @@ public final class Main {
         AuthService auth = new AuthService(store, jwt);
         ChatService chatService = new ChatService(store);
         App app = new App(cfg, store, auth, new JobService(store),
-                new ResumeService(store, new FileProcessor(cfg)), new ApplicationService(store, notifier),
-                new InterviewService(store, notifier), chatService, new AnalyticsService(store), new MatchService(store));
+                new ResumeService(store, new FileProcessor(cfg), cfg.security().maxResumesPerUser()), new ApplicationService(store, notifier),
+                new InterviewService(store, notifier), chatService, new AnalyticsService(store), new MatchService(store),
+                new AccountService(store, new FileProcessor(cfg)), notifier);
 
         Server server = new Server(cfg, auth, app.routes()).unread(chatService::unread);
         server.start();
