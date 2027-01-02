@@ -47,7 +47,9 @@ import { Api, Resume, When } from '../shared';
               </div>
             </article>
           } @empty {
-            <p>Nenhum currículo ainda.</p>
+            <p class="card empty">
+              Nenhum currículo ainda. Use o formulário para criar o primeiro.
+            </p>
           }
         </section>
       </div>
