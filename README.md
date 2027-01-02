@@ -171,3 +171,14 @@ A integração contínua (GitHub Actions) roda os testes, valida a imagem Docker
 ## Licença
 
 Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
+
+## Frontend Angular (em migração)
+
+O app em `frontend/` é servido em `/app/`. Por enquanto cobre login, logout e o usuário atual; o restante continua nas páginas renderizadas pelo servidor.
+
+```bash
+mvn spring-boot:run                 # backend em :8080
+cd frontend && npm ci && npm start  # Angular em http://localhost:4200/app/
+```
+
+O `Dockerfile` já compila o Angular e o inclui no jar.
