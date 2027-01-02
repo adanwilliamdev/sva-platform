@@ -11,9 +11,12 @@ public final class ResumeService {
     private final Store store;
     private final FileProcessor files;
 
-    public ResumeService(Store store, FileProcessor files) {
+    private final int maxPerUser;
+
+    public ResumeService(Store store, FileProcessor files, int maxPerUser) {
         this.store = store;
         this.files = files;
+        this.maxPerUser = maxPerUser;
     }
 
     /** {@code fileName}/{@code content} nulos significam "sem arquivo". */
@@ -26,11 +29,16 @@ public final class ResumeService {
         if (cleanTitle.length() > 255) {
             throw ApiException.unprocessable("O título pode ter até 255 caracteres");
         }
+        Limits.check("skills", skills, Limits.SHORT_TEXT);
+        Limits.check("experience", experience, Limits.LONG_TEXT);
+        Limits.check("education", education, Limits.LONG_TEXT);
+        checkQuota(candidate.id()); // antes de gravar o arquivo
         String rawText = "";
         String fileUrl = null;
         String storedName = null;
         if (fileName != null && !fileName.isEmpty() && content != null) {
             files.validate(fileName, content.length);
+            files.validateContent(fileName, content);
             try {
                 fileUrl = files.save(content, candidate.id(), fileName);
             } catch (IOException e) {
@@ -45,13 +53,28 @@ public final class ResumeService {
             if (rawText.isEmpty() && skills != null && !skills.isEmpty()) {
                 rawText = AiMatcher.textFromSkills(skills);
             }
-            return store.insertResume(candidate.id(), cleanTitle, skills, experience, education,
-                    rawText.replace("\u0000", ""), fileUrl, storedName);
+            String text = rawText.replace("\u0000", "");
+            if (text.length() > Limits.RAW_TEXT) {
+                text = text.substring(0, Limits.RAW_TEXT);
+            }
+            String finalText = text, url = fileUrl, name = storedName;
+            return store.db().transaction(() -> {
+                store.lockUser(candidate.id()); // envios simultâneos não furam o limite
+                checkQuota(candidate.id());
+                return store.insertResume(candidate.id(), cleanTitle, skills, experience, education,
+                        finalText, url, name);
+            });
         } catch (RuntimeException | Error e) { // sem registro no banco, o arquivo ficaria órfão
             if (fileUrl != null) {
                 files.delete(fileUrl);
             }
             throw e;
+        }
+    }
+
+    private void checkQuota(int userId) {
+        if (store.resumeCount(userId) >= maxPerUser) {
+            throw ApiException.conflict("Limite de " + maxPerUser + " currículos atingido. Exclua um para continuar.");
         }
     }
 
