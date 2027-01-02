@@ -3,6 +3,7 @@ package sva.web;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -17,6 +18,9 @@ public class ErrorAdvice {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<String> api(ApiException e, HttpServletRequest http) {
+        if (Web.wantsJson(http)) {
+            return page(http, e.status(), e.getMessage());
+        }
         if (e.status() == 401) {
             return Web.error(http, "/login", e.getMessage());
         }
@@ -43,6 +47,10 @@ public class ErrorAdvice {
     }
 
     private static ResponseEntity<String> page(HttpServletRequest http, int status, String message) {
+        if (Web.wantsJson(http)) {
+            return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+                    .body("{\"message\":\"" + message.replace("\"", "'") + "\"}");
+        }
         return Web.html(status, Layout.error(Web.request(http), status, message));
     }
 }
