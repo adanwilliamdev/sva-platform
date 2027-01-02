@@ -65,13 +65,15 @@ class WebTest {
         Config cfg = new Config("test", "0123456789abcdef0123456789abcdef", 30, port, "jdbc:postgresql://127.0.0.1:1/x",
                 "u", "p", 1, Path.of("target/uploads"), 5, List.of(".pdf", ".docx"), new Config.Rate(100, 60),
                 new Config.Rate(1000, 60), false, "America/Sao_Paulo",
-                new Config.Smtp("", 587, "", "", "x@y"), false);
+                new Config.Smtp("", 587, "", "", "x@y"), false,
+                new Config.Security(java.util.Set.of(), new Config.Rate(100, 60), new Config.Rate(100, 60), 10));
         Db db = new Db(cfg.dbUrl(), cfg.dbUser(), cfg.dbPassword(), 1);
         Store store = new Store(db);
         AuthService auth = new AuthService(store, new Jwt(cfg.secretKey(), 30));
-        App app = new App(cfg, store, auth, new JobService(store), new ResumeService(store, new FileProcessor(cfg)),
+        App app = new App(cfg, store, auth, new JobService(store), new ResumeService(store, new FileProcessor(cfg), 10),
                 new ApplicationService(store, new Notifier(cfg)), new InterviewService(store, new Notifier(cfg)),
-                new ChatService(store), new AnalyticsService(store), new MatchService(store));
+                new ChatService(store), new AnalyticsService(store), new MatchService(store),
+                new sva.service.AccountService(store, new FileProcessor(cfg)), new Notifier(cfg));
         Server server = new Server(cfg, auth, app.routes());
         server.start();
         try {
