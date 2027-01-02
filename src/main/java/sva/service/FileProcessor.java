@@ -50,6 +50,36 @@ public final class FileProcessor {
         }
     }
 
+    /** Confere se o conteúdo é mesmo do tipo que a extensão diz. */
+    public void validateContent(String filename, byte[] content) {
+        boolean ok = switch (extension(filename)) {
+            case ".pdf" -> startsWith(content, "%PDF-");
+            case ".docx" -> startsWith(content, "PK\u0003\u0004") && hasWordDocument(content);
+            default -> false;
+        };
+        if (!ok) {
+            throw ApiException.badRequest("O conteúdo do arquivo não corresponde a um PDF ou DOCX válido.");
+        }
+    }
+
+    private static boolean startsWith(byte[] content, String magic) {
+        byte[] m = magic.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        return content.length >= m.length && java.util.Arrays.equals(content, 0, m.length, m, 0, m.length);
+    }
+
+    private static boolean hasWordDocument(byte[] content) {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(content))) {
+            for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if ("word/document.xml".equals(entry.getName())) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     public String save(byte[] content, int userId, String originalName) throws IOException {
         String name = "resume_" + userId + "_" + ZonedDateTime.now(ZoneOffset.UTC).format(STAMP) + "_"
                 + UUID.randomUUID().toString().replace("-", "").substring(0, 8) + extension(originalName);
