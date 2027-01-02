@@ -26,7 +26,7 @@ final class SessionUserFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
-        return path.startsWith("/static/") || path.equals("/favicon.ico") || path.equals("/health");
+        return path.startsWith("/static/") || path.startsWith("/app/") || path.equals("/favicon.ico") || path.equals("/health");
     }
 
     @Override
