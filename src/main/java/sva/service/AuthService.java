@@ -22,6 +22,37 @@ public final class AuthService {
         this.jwt = jwt;
     }
 
+    /** E-mail ainda não confirmado (a senha estava correta). */
+    public static final class UnverifiedEmail extends ApiException {
+        private static final long serialVersionUID = 1L;
+        private final transient User user;
+
+        UnverifiedEmail(User user) {
+            super(401, "Confirme seu e-mail para entrar. Enviamos um novo link.");
+            this.user = user;
+        }
+
+        public User user() { return user; }
+    }
+
+    public void sendVerification(User user, String baseUrl, Notifier notifier) {
+        String token = newToken();
+        store.insertEmailVerification(sha256(token), user.id(), java.time.Instant.now().plusSeconds(86_400));
+        notifier.emailVerification(user.email(), baseUrl + "/verify-email?token=" + token);
+    }
+
+    public void verifyEmail(String token) {
+        if (!store.verifyEmail(sha256(token))) {
+            throw ApiException.badRequest("Link inválido ou expirado. Entre com sua senha para receber outro.");
+        }
+    }
+
+    private static String newToken() {
+        byte[] random = new byte[32];
+        new java.security.SecureRandom().nextBytes(random);
+        return java.util.HexFormat.of().formatHex(random);
+    }
+
     public User register(String email, String username, String fullName, String password, String userType) {
         email = email == null ? "" : email.strip().toLowerCase();
         username = username == null ? "" : username.strip();
@@ -43,6 +74,9 @@ public final class AuthService {
         }
         if (!Model.CANDIDATE.equals(userType) && !Model.RECRUITER.equals(userType)) {
             throw ApiException.unprocessable("user_type: escolha candidato ou recrutador");
+        }
+        if (username.toLowerCase().startsWith("removido-")) {
+            throw ApiException.unprocessable("username: este prefixo é reservado");
         }
         if (store.userExists(email, username)) {
             throw ApiException.badRequest(DUPLICATE);
@@ -73,15 +107,19 @@ public final class AuthService {
         if (!user.active()) {
             throw ApiException.unauthorized("Conta desativada");
         }
+        if (Passwords.needsRehash(user.hashedPassword())) {
+            store.rehashPassword(user.id(), user.hashedPassword(), Passwords.hash(password));
+        }
+        if (!user.emailVerified()) {
+            throw new UnverifiedEmail(user);
+        }
         return jwt.create(user.username(), user.sessionVersion());
     }
 
     /** Não revela se o e-mail existe: quem chama mostra sempre a mesma resposta. */
     public void requestPasswordReset(String email, String baseUrl, Notifier notifier) {
         store.userByEmail(email.strip().toLowerCase()).filter(User::active).ifPresent(user -> {
-            byte[] random = new byte[32];
-            new java.security.SecureRandom().nextBytes(random);
-            String token = java.util.HexFormat.of().formatHex(random);
+            String token = newToken();
             store.insertPasswordReset(sha256(token), user.id(), java.time.Instant.now().plusSeconds(3600));
             notifier.passwordReset(user.email(), baseUrl + "/reset-password?token=" + token);
         });
