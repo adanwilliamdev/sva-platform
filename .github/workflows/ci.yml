@@ -57,7 +57,14 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: mvn -B -DskipTests package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compilar o Angular e o jar
+        run: |
+          (cd frontend && npm ci && npm run build)
+          cp -r frontend/dist/frontend/browser src/main/resources/app
+          mvn -B -DskipTests package
       - name: Subir a aplicação e checar rotas principais
         env:
           DB_URL: jdbc:postgresql://localhost:5432/sva_db
@@ -66,7 +73,7 @@ jobs:
         run: |
           java -jar target/sva.jar &
           for i in $(seq 1 30); do curl -sf localhost:8080/health && break; sleep 1; done
-          for path in / /jobs /login /health; do
+          for path in / /jobs /login /api/jobs /health; do
             code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080$path)
             echo "$path -> $code"; test "$code" = 200
           done

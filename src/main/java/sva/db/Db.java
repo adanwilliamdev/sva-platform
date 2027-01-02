@@ -164,11 +164,6 @@ public final class Db implements AutoCloseable {
         return t == null ? null : t.toInstant();
     }
 
-    public static Integer integer(ResultSet rs, String col) throws SQLException {
-        int v = rs.getInt(col);
-        return rs.wasNull() ? null : v;
-    }
-
     public static Double dbl(ResultSet rs, String col) throws SQLException {
         double v = rs.getDouble(col);
         return rs.wasNull() ? null : v;

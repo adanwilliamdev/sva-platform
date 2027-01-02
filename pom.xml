@@ -15,7 +15,7 @@
   <version>4.0.0</version>
   <packaging>jar</packaging>
   <name>sva</name>
-  <description>SVA - Sua Vaga Aqui: Spring Boot, JDBC e HTML renderizado no servidor</description>
+  <description>SVA - Sua Vaga Aqui: Spring Boot, JDBC e frontend Angular</description>
 
   <properties>
     <java.version>21</java.version>

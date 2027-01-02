@@ -131,8 +131,6 @@ public final class JobService {
         return Math.max(1, Math.min(page, (total + PAGE_SIZE - 1) / PAGE_SIZE));
     }
 
-    public List<Job> listActive() { return store.jobs(true, 200); }
-
     public List<Job> listOfRecruiter(User recruiter) { return store.jobsOfRecruiter(recruiter.id()); }
 
     public Job get(int id) {

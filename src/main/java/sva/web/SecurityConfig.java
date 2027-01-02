@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -70,63 +71,36 @@ public class SecurityConfig {
     SecurityFilterChain filterChain(HttpSecurity http, Config cfg, Store store, AuthService auth,
                                     Notifier notifier) throws Exception {
         http.authorizeHttpRequests(a -> a
-                        .requestMatchers("/dashboard", "/profile/**", "/resume/**", "/resumes/**", "/applications/**",
-                                "/interviews/**", "/chat/**", "/admin/**", "/post-job", "/jobs/*/*").authenticated()
+                        .requestMatchers("/api/session", "/api/stats", "/api/register", "/api/forgot-password",
+                                "/api/reset-password", "/api/verify-email").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/*").permitAll()
+                        .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .addFilterAfter(new SessionUserFilter(store), SecurityContextHolderFilter.class)
                 .formLogin(f -> f
                         .loginPage("/login")
-                        .successHandler((req, res, authentication) -> {
-                            if (Web.wantsJson(req)) {
-                                res.setStatus(HttpServletResponse.SC_NO_CONTENT);
-                                return;
-                            }
-                            Web.flash(req, "ok", "Login realizado com sucesso! 🎉");
-                            res.sendRedirect("/dashboard");
-                        })
+                        .loginProcessingUrl("/api/login")
+                        .successHandler((req, res, authentication) ->
+                                res.setStatus(HttpServletResponse.SC_NO_CONTENT))
                         .failureHandler((req, res, e) -> {
                             if (e instanceof Unverified unverified) {
                                 auth.sendVerification(unverified.user, AccountController.baseUrl(cfg), notifier);
                             }
-                            if (Web.wantsJson(req)) {
-                                Web.writeJson(res, 401, e.getMessage());
-                                return;
-                            }
-                            Web.flash(req, "error", e.getMessage());
-                            res.sendRedirect("/login");
+                            Web.writeJson(res, 401, e.getMessage());
                         }))
                 .logout(l -> l
+                        .logoutUrl("/api/logout")
                         .addLogoutHandler((req, res, authentication) -> {
                             if (authentication != null && authentication.getPrincipal() instanceof SessionPrincipal p) {
                                 store.revokeSessions(p.id()); // encerra em todos os dispositivos
                             }
                         })
-                        .logoutSuccessHandler((req, res, authentication) -> {
-                            if (Web.wantsJson(req)) {
-                                res.setStatus(HttpServletResponse.SC_NO_CONTENT);
-                            } else {
-                                res.sendRedirect("/");
-                            }
-                        }))
+                        .logoutSuccessHandler((req, res, authentication) ->
+                                res.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                 .exceptionHandling(x -> x
-                        .authenticationEntryPoint((req, res, e) -> {
-                            if (Web.wantsJson(req)) {
-                                Web.writeJson(res, 401, "Faça login para continuar");
-                                return;
-                            }
-                            Web.flash(req, "error", "Faça login para continuar");
-                            res.sendRedirect("/login");
-                        })
-                        .accessDeniedHandler((req, res, e) -> {
-                            if (Web.wantsJson(req)) {
-                                Web.writeJson(res, 403, "A sessão expirou. Tente novamente.");
-                                return;
-                            }
-                            Web.flash(req, "error",
-                                    "A sessão do formulário expirou. Recarregue a página e tente novamente.");
-                            res.setStatus(HttpServletResponse.SC_SEE_OTHER);
-                            res.setHeader("Location", Web.back(req, "/"));
-                        }))
+                        .authenticationEntryPoint((req, res, e) -> Web.writeJson(res, 401, "Faça login para continuar"))
+                        .accessDeniedHandler((req, res, e) ->
+                                Web.writeJson(res, 403, "A sessão expirou. Tente novamente.")))
                 .headers(h -> h
                         .contentSecurityPolicy(c -> c.policyDirectives("default-src 'self'; style-src 'self' "
                                 + "'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self'"))

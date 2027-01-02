@@ -5,8 +5,22 @@ import { apiInterceptor } from './api.interceptor';
 import { errorMessage } from './error-message';
 import { SessionService } from './session.service';
 
-const visitor = { user: null, csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'antes' };
-const ana = { id: 1, username: 'ana', fullName: 'Ana', type: 'candidate', approved: true };
+const visitor = {
+  user: null,
+  unread: 0,
+  timeZone: 'America/Sao_Paulo',
+  csrfHeader: 'X-CSRF-TOKEN',
+  csrfToken: 'antes',
+};
+const ana = {
+  id: 1,
+  username: 'ana',
+  fullName: 'Ana',
+  type: 'candidate',
+  approved: true,
+  admin: false,
+  email: 'a@x.com',
+};
 const tick = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('SessionService', () => {
@@ -15,7 +29,10 @@ describe('SessionService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([apiInterceptor])), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([apiInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     service = TestBed.inject(SessionService);
     http = TestBed.inject(HttpTestingController);
@@ -28,7 +45,7 @@ describe('SessionService', () => {
     http.expectOne('/api/session').flush(visitor);
     await tick();
 
-    const login = http.expectOne('/login');
+    const login = http.expectOne('/api/login');
     expect(login.request.headers.get('X-CSRF-TOKEN')).toBe('antes');
     expect(login.request.headers.get('Accept')).toBe('application/json');
     expect(login.request.body.toString()).toBe('username=ana&password=segredo');
@@ -46,8 +63,11 @@ describe('SessionService', () => {
     http.expectOne('/api/session').flush(visitor);
     await tick();
     http
-      .expectOne('/login')
-      .flush('{"message":"Usuário ou senha incorretos"}', { status: 401, statusText: 'Unauthorized' });
+      .expectOne('/api/login')
+      .flush('{"message":"Usuário ou senha incorretos"}', {
+        status: 401,
+        statusText: 'Unauthorized',
+      });
     await tick();
     http.expectOne('/api/session').flush(visitor);
 

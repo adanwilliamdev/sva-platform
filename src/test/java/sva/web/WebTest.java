@@ -56,53 +56,22 @@ class WebTest {
     @Test
     void publicAndProtectedRoutes() throws Exception {
         HttpClient http = client();
-        HttpResponse<String> home = get(http, "/");
-        assertEquals(200, home.statusCode());
-        assertTrue(home.body().contains("Sua Vaga Aqui"));
-        assertTrue(home.headers().firstValue("Content-Security-Policy").isPresent());
+        HttpResponse<String> session = get(http, "/api/session");
+        assertEquals(200, session.statusCode());
+        assertTrue(session.body().contains("\"user\":null"));
+        assertTrue(session.headers().firstValue("Content-Security-Policy").isPresent());
         assertEquals(200, get(http, "/static/style.css").statusCode());
-        assertEquals(404, get(http, "/nao-existe").statusCode());
         assertEquals(503, get(http, "/health").statusCode());
-        HttpResponse<String> dashboard = get(http, "/dashboard");
-        assertEquals(302, dashboard.statusCode());
-        assertTrue(dashboard.headers().firstValue("Location").orElse("").endsWith("/login"));
+        assertEquals(401, get(http, "/api/dashboard").statusCode());
     }
 
     @Test
     void postsRequireCsrfToken() throws Exception {
         HttpClient http = client();
-        String login = get(http, "/login").body();
-        Matcher token = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(login);
-        assertTrue(token.find(), "o formulário deve carregar o token");
-
-        HttpResponse<String> forged = post(http, "/logout", "_csrf=errado");
-        assertEquals(303, forged.statusCode());
-        assertTrue(get(http, "/login").body().contains("sessão do formulário expirou"));
-
-        HttpResponse<String> good = post(http, "/logout", "_csrf=" + token.group(1));
-        assertEquals(302, good.statusCode());
-    }
-
-    @Test
-    void jsonSessionApi() throws Exception {
-        HttpClient http = client();
-        HttpResponse<String> session = get(http, "/api/session");
-        assertEquals(200, session.statusCode());
-        assertTrue(session.body().contains("\"user\":null"));
-        Matcher token = Pattern.compile("\"csrfToken\":\"([^\"]+)\"").matcher(session.body());
+        Matcher token = Pattern.compile("\"csrfToken\":\"([^\"]+)\"").matcher(get(http, "/api/session").body());
         assertTrue(token.find());
-
-        assertEquals(403, json(http, "/login", "wrong").statusCode());
-        HttpResponse<String> denied = json(http, "/login", token.group(1));
-        assertEquals(401, denied.statusCode());
-        assertTrue(denied.body().contains("message"));
-    }
-
-    private static HttpResponse<String> json(HttpClient client, String path, String csrf) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create(base + path))
-                .header("Content-Type", "application/x-www-form-urlencoded").header("Accept", "application/json")
-                .header("X-CSRF-TOKEN", csrf).POST(HttpRequest.BodyPublishers.ofString("username=&password=")).build(),
-                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, post(http, "/api/logout", "errado").statusCode());
+        assertEquals(204, post(http, "/api/logout", token.group(1)).statusCode());
     }
 
     private static HttpClient client() {
@@ -115,9 +84,8 @@ class WebTest {
                 HttpResponse.BodyHandlers.ofString());
     }
 
-    private static HttpResponse<String> post(HttpClient client, String path, String body) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create(base + path))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    private static HttpResponse<String> post(HttpClient client, String path, String csrf) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(base + path)).header("X-CSRF-TOKEN", csrf)
+                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
     }
 }

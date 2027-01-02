@@ -11,7 +11,6 @@ import org.springframework.context.support.GenericApplicationContext;
 import sva.db.Db;
 import sva.db.Store;
 import sva.service.Seeder;
-import sva.view.Format;
 
 /** Ponto de entrada: prepara o banco e sobe a aplicação Spring Boot. */
 @SpringBootApplication
@@ -42,7 +41,6 @@ public class Main {
 
     /** Monta a aplicação sem tocar no banco (os testes usam um {@link Db} próprio). */
     public static SpringApplication application(Config cfg, Db db) {
-        Format.zone(cfg.notificationTz());
         SpringApplication app = new SpringApplication(Main.class);
         app.setDefaultProperties(properties(cfg));
         app.addInitializers((ApplicationContextInitializer<GenericApplicationContext>) context -> {

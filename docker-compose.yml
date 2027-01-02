@@ -1,4 +1,4 @@
-# PostgreSQL + aplicação (Java puro).   cp .env.example .env && docker compose up --build
+# PostgreSQL + aplicação (Spring Boot).   cp .env.example .env && docker compose up --build
 # Aplicação: http://localhost:8080
 services:
   db:

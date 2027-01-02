@@ -7,7 +7,7 @@
 
 Plataforma de recrutamento que conecta candidatos e recrutadores com **compatibilidade explicável** entre currículos e vagas: cada score mostra quais habilidades foram atendidas e quais faltam.
 
-Escrita em **Java 21** com **Spring Boot** (Spring MVC e Spring Security): backend, HTML renderizado no servidor e persistência via JDBC em uma única aplicação.
+Escrita em **Java 21** com **Spring Boot** (Spring MVC e Spring Security): API JSON e persistência via JDBC, com as telas em **Angular**. Os dois saem em um único jar.
 
 ![Página inicial](docs/screenshots/01-inicio.png)
 
@@ -47,7 +47,7 @@ Acesse <http://localhost:8080>. `RUN_SEED=true` cria os dados de demonstração.
 
 ### Execução local
 
-Requisitos: Java 21, Maven e PostgreSQL.
+Requisitos: Java 21, Maven, Node 24 e PostgreSQL. Para desenvolver, rode a aplicação Java e, em `frontend/`, `npm start` (http://localhost:4200).
 
 ```bash
 export DB_URL=jdbc:postgresql://localhost:5432/sva_db
@@ -55,6 +55,9 @@ export DB_USER=sva_user
 export DB_PASSWORD=sva_password
 export RUN_SEED=true
 
+(cd frontend && npm ci && npm run build)
+rm -rf src/main/resources/app
+cp -r frontend/dist/frontend/browser src/main/resources/app
 mvn package
 java -jar target/sva.jar
 ```
@@ -122,8 +125,8 @@ Cada habilidade da vaga é procurada no **campo de habilidades** e no **texto ex
 - Sair encerra as sessões do usuário em todos os dispositivos.
 - Sessão no servidor com Spring Security (cookie HttpOnly, SameSite=Lax; Secure em produção) e CSRF. As sessões ficam em memória: rode uma única instância ou adicione o Spring Session.
 - Senhas com PBKDF2-HMAC-SHA256 (600 mil iterações; hashes antigos são atualizados no login).
-- CSRF do Spring Security em todos os formulários e controle de acesso por perfil.
-- Content Security Policy, cabeçalhos de segurança e escape de HTML.
+- CSRF do Spring Security em todas as requisições que alteram dados e controle de acesso por perfil.
+- Content Security Policy, cabeçalhos de segurança e escape automático do Angular.
 - Rate limiting por IP (geral, login e cadastro) e por conta (tentativas de senha).
 - Confirmação de e-mail e aprovação de recrutadores; validação do conteúdo e limites de tamanho dos envios.
 - HSTS em produção.
@@ -132,8 +135,8 @@ Cada habilidade da vaga é procurada no **campo de habilidades** e no **texto ex
 
 | Pacote | Responsabilidade |
 |---|---|
-| `sva.web` | Controllers, segurança e filtros (Spring) |
-| `sva.view` | Renderização HTML, formatação e escape |
+| `frontend/` | Telas (Angular) |
+| `sva.web` | API JSON, segurança e filtros (Spring) |
 | `sva.service` | Regras de negócio, currículos e notificações |
 | `sva.db` | Pool JDBC, consultas e modelos |
 | `sva.security` | Hash de senhas |
@@ -171,14 +174,3 @@ A integração contínua (GitHub Actions) roda os testes, valida a imagem Docker
 ## Licença
 
 Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
-
-## Frontend Angular (em migração)
-
-O app em `frontend/` é servido em `/app/`. Por enquanto cobre login, logout e o usuário atual; o restante continua nas páginas renderizadas pelo servidor.
-
-```bash
-mvn spring-boot:run                 # backend em :8080
-cd frontend && npm ci && npm start  # Angular em http://localhost:4200/app/
-```
-
-O `Dockerfile` já compila o Angular e o inclui no jar.

@@ -75,21 +75,6 @@ public final class AiMatcher {
         return Math.floor((value + DBL_EPSILON) * 100 + 0.5) / 100;
     }
 
-    /** Extrai palavras-chave relevantes (sem stopwords e sem palavras curtas). */
-    public static List<String> extractKeywords(String text) {
-        if (text == null || text.isEmpty()) {
-            return List.of();
-        }
-        String cleaned = PUNCT.matcher(text.toLowerCase(Locale.ROOT)).replaceAll(" ");
-        List<String> words = new ArrayList<>();
-        for (String word : cleaned.trim().split("\\s+")) {
-            if (word.codePointCount(0, word.length()) > 2 && !PT_STOPWORDS.contains(word)) {
-                words.add(word);
-            }
-        }
-        return words;
-    }
-
     /** Converte campo JSON (ou string separada por vírgula) em lista de strings. */
     public static List<String> parseJsonField(String fieldValue) {
         if (fieldValue == null || fieldValue.isEmpty()) {

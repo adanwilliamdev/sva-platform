@@ -9,7 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** Configuração lida das variáveis de ambiente (mesmos nomes da versão anterior). */
+/** Configuração lida das variáveis de ambiente. */
 public record Config(
         String environment, int tokenMinutes, int port,
         String dbUrl, String dbUser, String dbPassword, int dbPoolSize,

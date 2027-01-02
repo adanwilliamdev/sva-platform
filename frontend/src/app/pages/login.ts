@@ -1,12 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { errorMessage } from '../session/error-message';
 import { SessionService } from '../session/session.service';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <main class="container narrow">
       <div class="card">
@@ -15,15 +15,26 @@ import { SessionService } from '../session/session.service';
           <p class="flash error" role="alert">{{ error() }}</p>
         }
         <form class="form" (ngSubmit)="submit()">
-          <label>Usuário
+          <label
+            >Usuário
             <input name="username" [(ngModel)]="username" autocomplete="username" required />
           </label>
-          <label>Senha
-            <input name="password" type="password" [(ngModel)]="password" autocomplete="current-password" required />
+          <label
+            >Senha
+            <input
+              name="password"
+              type="password"
+              [(ngModel)]="password"
+              autocomplete="current-password"
+              required
+            />
           </label>
           <button class="btn lg block" type="submit" [disabled]="busy()">Entrar</button>
         </form>
-        <p class="small"><a href="/register">Criar conta</a> · <a href="/forgot-password">Esqueci a senha</a></p>
+        <p class="small">
+          <a routerLink="/register">Criar conta</a> ·
+          <a routerLink="/forgot-password">Esqueci a senha</a>
+        </p>
       </div>
     </main>
   `,
@@ -42,7 +53,7 @@ export class Login {
     this.error.set('');
     try {
       await this.session.login(this.username, this.password);
-      await this.router.navigateByUrl('/');
+      await this.router.navigateByUrl('/dashboard');
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {

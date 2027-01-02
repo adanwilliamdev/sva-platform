@@ -74,7 +74,6 @@ h3 { font-size: var(--fs-md); font-weight: 600; line-height: var(--lh-snug); }
 .xs { font-size: var(--fs-xs); }
 .strong { font-weight: 600; color: var(--text); }
 .center { text-align: center; }
-.eyebrow { font-size: var(--fs-xs); letter-spacing: .22em; text-transform: uppercase; color: var(--text-2); }
 .prose { max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* 4 · LAYOUT ------------------------------------------------------------- */
@@ -82,10 +81,8 @@ h3 { font-size: var(--fs-md); font-weight: 600; line-height: var(--lh-snug); }
 .container.medium { max-width: 50rem; }
 .container.narrow { max-width: 30rem; padding-top: var(--s-7); }
 
-.stack, .stack-sm, .stack-lg { display: flex; flex-direction: column; }
+.stack { display: flex; flex-direction: column; }
 .stack    { gap: var(--s-4); }
-.stack-sm { gap: var(--s-2); }
-.stack-lg { gap: var(--s-6); }
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 .cluster.between { justify-content: space-between; }
 .cluster.center  { justify-content: center; }
@@ -349,7 +346,6 @@ h1, h2, h3, .stat-value, .brand, .score { font-family: var(--display); font-weig
 .card, .stat { border-color: var(--line); box-shadow: none; }
 .card.interactive:hover { border-color: var(--primary); box-shadow: 4px 4px 0 var(--gold-soft); }
 .btn { font-weight: 650; }
-.eyebrow { text-transform: none; letter-spacing: 0; }
 mark { background: linear-gradient(transparent 12%, var(--mark) 12% 90%, transparent 90%); color: inherit; padding: 0 .15em; }
 
 .nav { background: var(--surface); border-bottom: 1px solid var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -417,7 +413,7 @@ svg.ring.high .ring-bar { stroke: #047857; }
 svg.ring.mid .ring-bar { stroke: #1d4ed8; }
 svg.ring.low .ring-bar { stroke: #b45309; }
 .grid-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
-/* interações (app.js) */
+/* interações  */
 .side-toggle { display: none; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); cursor: pointer; }
 .user-menu summary { cursor: pointer; list-style: none; }
 .user-menu[open] form { margin-top: var(--s-2); }

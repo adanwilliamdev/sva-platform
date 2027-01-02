@@ -8,10 +8,14 @@ export interface CurrentUser {
   fullName: string;
   type: 'candidate' | 'recruiter';
   approved: boolean;
+  admin: boolean;
+  email: string;
 }
 
 interface Session {
   user: CurrentUser | null;
+  unread: number;
+  timeZone: string;
   csrfHeader: string;
   csrfToken: string;
 }
@@ -23,12 +27,16 @@ export class SessionService {
 
   readonly user = signal<CurrentUser | null>(null);
   csrf: { header: string; token: string } | null = null;
+  readonly unread = signal(0);
+  timeZone = 'America/Sao_Paulo';
 
   /** Busca o usuário e o token CSRF (que muda no login e no logout). */
   async load(): Promise<void> {
     const session = await firstValueFrom(this.http.get<Session>('/api/session'));
     this.csrf = { header: session.csrfHeader, token: session.csrfToken };
     this.user.set(session.user);
+    this.unread.set(session.unread);
+    this.timeZone = session.timeZone;
     this.loaded = true;
   }
 
@@ -39,11 +47,14 @@ export class SessionService {
   }
 
   async login(username: string, password: string): Promise<void> {
-    await this.post('/login', new HttpParams().set('username', username).set('password', password));
+    await this.post(
+      '/api/login',
+      new HttpParams().set('username', username).set('password', password),
+    );
   }
 
   async logout(): Promise<void> {
-    await this.post('/logout', new HttpParams());
+    await this.post('/api/logout', new HttpParams());
   }
 
   private async post(url: string, body: HttpParams): Promise<void> {
