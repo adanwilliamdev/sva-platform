@@ -36,6 +36,7 @@ public final class InterviewService {
         if (location != null && location.length() > 500) {
             throw ApiException.unprocessable("location: no máximo 500 caracteres");
         }
+        Limits.check("notes", notes, Limits.SHORT_TEXT);
         if (store.hasScheduledInterview(application.id())) {
             throw ApiException.conflict(ALREADY_SCHEDULED);
         }
