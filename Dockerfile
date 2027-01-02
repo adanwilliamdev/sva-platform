@@ -13,7 +13,7 @@ COPY src ./src
 COPY --from=web /web/dist/frontend/browser ./src/main/resources/app
 RUN mvn -q -B -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN useradd --system --create-home sva
 WORKDIR /app
 COPY --from=build /src/target/sva.jar app.jar
