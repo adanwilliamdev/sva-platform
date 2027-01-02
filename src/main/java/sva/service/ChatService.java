@@ -46,11 +46,21 @@ public final class ChatService {
         return c;
     }
 
-    /** Lê as mensagens e marca as recebidas como lidas. */
-    public List<Message> open(int conversationId, User user) {
+    public static final int PAGE_SIZE = 50;
+
+    /** Um trecho da conversa; {@code olderThan} é o cursor para as anteriores (0 se não houver). */
+    public record Slice(List<Message> messages, int olderThan) {}
+
+    /** Lê as mensagens anteriores a {@code before} (nulo: as mais recentes) e marca as recebidas como lidas. */
+    public Slice open(int conversationId, User user, Integer before) {
         participantConversation(conversationId, user.id());
         store.markRead(conversationId, user.id());
-        return store.messages(conversationId);
+        List<Message> found = store.messages(conversationId, before == null ? Integer.MAX_VALUE : before, PAGE_SIZE + 1);
+        if (found.size() <= PAGE_SIZE) {
+            return new Slice(found, 0);
+        }
+        List<Message> page = found.subList(1, found.size());
+        return new Slice(page, page.get(0).id());
     }
 
     public Message send(int conversationId, User sender, String text) {
@@ -61,6 +71,10 @@ public final class ChatService {
         }
         if (clean.length() > MAX_MESSAGE_LENGTH) {
             throw ApiException.unprocessable("A mensagem pode ter até " + MAX_MESSAGE_LENGTH + " caracteres");
+        }
+        int other = sender.id() == c.candidateId() ? c.recruiterId() : c.candidateId();
+        if (!store.userById(other).map(User::active).orElse(false)) {
+            throw ApiException.conflict("Esta conta foi encerrada e não recebe mais mensagens.");
         }
         return store.insertMessage(c.id(), sender.id(), clean);
     }
