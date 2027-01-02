@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Api, Interview, LABELS, When } from '../shared';
+import { Api, Interview, LABELS, STATUS_BADGE, When, scoreLevel } from '../shared';
 import { SessionService } from '../session/session.service';
 
 interface Analytics {
@@ -42,11 +42,11 @@ interface Data {
       <h1>Olá, {{ session.user()?.fullName }}</h1>
       @if (data(); as d) {
         @if (d.analytics; as a) {
-          <p>
+          <div class="cluster">
             <a class="btn" routerLink="/post-job">Publicar vaga</a>
             <a class="btn outline" routerLink="/received">Candidaturas</a>
-          </p>
-          <section class="grid grid-stats uniform">
+          </div>
+          <section class="grid grid-stats">
             <div class="card stat">
               <span class="stat-label">Vagas</span><span class="stat-value">{{ a.totalJobs }}</span
               ><span class="stat-sub">{{ a.activeJobs }} ativas</span>
@@ -67,33 +67,48 @@ interface Data {
           <div class="grid grid-panels">
             <section class="card">
               <h2>Candidaturas nos últimos 7 dias</h2>
-              <ul class="list">
+              <div>
                 @for (p of a.trend7d; track p.date) {
-                  <li>
-                    {{ p.date.slice(8) }}/{{ p.date.slice(5, 7) }}
-                    <meter min="0" [max]="peak(a)" [value]="p.count"></meter> {{ p.count }}
-                  </li>
+                  <div class="bar-row">
+                    <span>{{ p.date.slice(8) }}/{{ p.date.slice(5, 7) }}</span>
+                    <meter min="0" [max]="peak(a)" [value]="p.count"></meter>
+                    <span>{{ p.count }}</span>
+                  </div>
                 }
-              </ul>
+              </div>
             </section>
             <section class="card">
               <h2>Distribuição de status</h2>
-              <ul class="list">
+              <div>
                 @for (s of statuses; track s) {
-                  <li>{{ labels[s] }}: {{ a.status[s] }}</li>
+                  <div class="bar-row">
+                    <span>{{ labels[s] }}</span>
+                    <meter min="0" [max]="a.totalApplications || 1" [value]="a.status[s]"></meter>
+                    <span>{{ a.status[s] }}</span>
+                  </div>
                 }
-              </ul>
+              </div>
             </section>
             <section class="card">
               <h2>Top 3 vagas</h2>
               <ul class="list">
                 @for (j of a.topJobs.slice(0, 3); track j.jobId) {
-                  <li>
-                    <a routerLink="/received" [queryParams]="{ jobId: j.jobId }">{{ j.title }}</a> ·
-                    {{ j.applications }} · {{ j.avgScore.toFixed(0) }}%
+                  <li class="item">
+                    <div class="item-main">
+                      <a
+                        class="item-title"
+                        routerLink="/received"
+                        [queryParams]="{ jobId: j.jobId }"
+                        >{{ j.title }}</a
+                      >
+                      <span class="item-sub">{{ j.applications }} candidatura(s)</span>
+                    </div>
+                    <span class="score" [class]="level(j.avgScore)"
+                      >{{ j.avgScore.toFixed(0) }}%</span
+                    >
                   </li>
                 } @empty {
-                  <li>Você ainda não publicou vagas.</li>
+                  <li class="muted">Você ainda não publicou vagas.</li>
                 }
               </ul>
             </section>
@@ -101,22 +116,28 @@ interface Data {
               <h2>Melhores candidatos</h2>
               <ul class="list">
                 @for (c of a.topCandidates; track c.applicationId) {
-                  <li>
-                    {{ c.candidateName }} · {{ c.jobTitle }} · {{ c.score.toFixed(0) }}%
-                    <span class="badge b-info">{{ labels[c.status] }}</span>
+                  <li class="item">
+                    <div class="item-main">
+                      <span class="item-title">{{ c.candidateName }}</span>
+                      <span class="item-sub">{{ c.jobTitle }}</span>
+                    </div>
+                    <div class="item-end">
+                      <span class="score" [class]="level(c.score)">{{ c.score.toFixed(0) }}%</span>
+                      <span class="badge" [class]="badge[c.status]">{{ labels[c.status] }}</span>
+                    </div>
                   </li>
                 } @empty {
-                  <li>Nenhuma candidatura ainda.</li>
+                  <li class="muted">Nenhuma candidatura ainda.</li>
                 }
               </ul>
             </section>
           </div>
         } @else {
-          <p>
+          <div class="cluster">
             <a class="btn" routerLink="/jobs">Buscar vagas</a>
             <a class="btn outline" routerLink="/resume">Atualizar currículo</a>
-          </p>
-          <section class="grid grid-stats uniform">
+          </div>
+          <section class="grid grid-stats">
             <div class="card stat">
               <span class="stat-label">Currículos</span
               ><span class="stat-value">{{ d.resumes }}</span>
@@ -138,12 +159,18 @@ interface Data {
             <h2>Últimas candidaturas</h2>
             <ul class="list">
               @for (x of d.applications.slice(0, 5); track x.id) {
-                <li>
-                  {{ x.title }} · {{ x.appliedAt | when }} · {{ x.score.toFixed(0) }}%
-                  <span class="badge b-info">{{ labels[x.status] }}</span>
+                <li class="item">
+                  <div class="item-main">
+                    <span class="item-title">{{ x.title }}</span>
+                    <span class="item-sub">Enviada em {{ x.appliedAt | when }}</span>
+                  </div>
+                  <div class="item-end">
+                    <span class="score" [class]="level(x.score)">{{ x.score.toFixed(0) }}%</span>
+                    <span class="badge" [class]="badge[x.status]">{{ labels[x.status] }}</span>
+                  </div>
                 </li>
               } @empty {
-                <li>Nenhuma candidatura ainda.</li>
+                <li class="muted">Nenhuma candidatura ainda.</li>
               }
             </ul>
             <a routerLink="/applications">Ver todas</a>
@@ -154,7 +181,7 @@ interface Data {
             <h2>Próximas entrevistas</h2>
             <ul class="list">
               @for (i of upcoming(d); track i.id) {
-                <li>
+                <li class="item">
                   {{ d.analytics ? i.candidateName + ' — ' : '' }}{{ i.jobTitle }} ·
                   {{ i.scheduledAt | when: true }} {{ i.location }}
                   @if (d.analytics) {
@@ -177,6 +204,8 @@ interface Data {
 export class Dashboard {
   protected readonly session = inject(SessionService);
   protected readonly labels = LABELS;
+  protected readonly badge = STATUS_BADGE;
+  protected readonly level = scoreLevel;
   protected readonly statuses = ['pending', 'reviewed', 'accepted', 'rejected'] as const;
   private readonly api = inject(Api);
   readonly data = signal<Data | null>(null);
