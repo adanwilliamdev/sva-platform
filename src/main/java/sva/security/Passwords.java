@@ -12,7 +12,7 @@ import javax.crypto.spec.PBEKeySpec;
 public final class Passwords {
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
     private static final String PREFIX = "pbkdf2_sha256";
-    private static final int ITERATIONS = 210_000;
+    private static final int ITERATIONS = 600_000;
     private static final int SALT_BYTES = 16;
     private static final int KEY_BITS = 256;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -38,6 +38,16 @@ public final class Passwords {
             byte[] actual = derive(password, b64.decode(parts[2]), Integer.parseInt(parts[1]));
             return MessageDigest.isEqual(expected, actual);
         } catch (RuntimeException e) { // hash malformado
+            return false;
+        }
+    }
+
+    /** Hash gerado com menos iterações que o padrão atual. */
+    public static boolean needsRehash(String stored) {
+        String[] parts = stored.split("\\$");
+        try {
+            return parts.length == 4 && Integer.parseInt(parts[1]) < ITERATIONS;
+        } catch (NumberFormatException e) {
             return false;
         }
     }
