@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 import sva.Config;
 import sva.service.ApiException;
 import sva.service.AuthService;
-import sva.view.Views;
+import sva.view.Layout;
 
 /** Servidor HTTP (com.sun.net.httpserver): parsing, segurança, rate limit, rotas e tratamento de erros. */
 public final class Server {
@@ -78,7 +78,7 @@ public final class Server {
             response = fail(req, e);
         } catch (Exception e) {
             LOG.log(Level.SEVERE, "Erro não tratado em " + ex.getRequestMethod() + " " + ex.getRequestURI().getPath(), e);
-            response = Response.html(500, Views.error(req, 500, "Erro interno do servidor."));
+            response = Response.html(500, Layout.error(req, 500, "Erro interno do servidor."));
         }
         if (req != null && req.flash != null && response.status < 300 && !response.headers.containsKey("Set-Cookie")) {
             response.clearCookie(FLASH_COOKIE);
@@ -134,8 +134,11 @@ public final class Server {
         if (wait == 0 && req.isPost() && (path.equals("/login") || path.endsWith("-password"))) {
             wait = limiter.check("login", req.ip, cfg.loginLimit());
         }
+        if (wait == 0 && req.isPost() && path.equals("/register")) {
+            wait = limiter.check("register", req.ip, cfg.security().registerLimit());
+        }
         if (wait > 0) {
-            return Response.html(429, Views.error(req, 429, "Muitas requisições. Tente novamente em " + wait + "s."))
+            return Response.html(429, Layout.error(req, 429, "Muitas requisições. Tente novamente em " + wait + "s."))
                     .header("Retry-After", String.valueOf(wait));
         }
         Router.Match match = router.find(req.method, path);
@@ -162,7 +165,7 @@ public final class Server {
         if (req.isPost() && e.status() != 405 && e.status() != 413) {
             return Flash.error(refererPath(req), e.getMessage());
         }
-        return Response.html(e.status(), Views.error(req, e.status(), e.getMessage()));
+        return Response.html(e.status(), Layout.error(req, e.status(), e.getMessage()));
     }
 
     private static String refererPath(Request req) {
@@ -313,10 +316,13 @@ public final class Server {
         }
     }
 
-    private static void send(HttpExchange ex, Response r) throws IOException {
+    private void send(HttpExchange ex, Response r) throws IOException {
         Headers out = ex.getResponseHeaders();
         r.headers.forEach((k, v) -> v.forEach(val -> out.add(k, val)));
         out.set("X-Content-Type-Options", "nosniff");
+        if (cfg.production()) { // só vale sob HTTPS; o navegador ignora em HTTP
+            out.set("Strict-Transport-Security", "max-age=31536000");
+        }
         out.set("X-Frame-Options", "SAMEORIGIN");
         out.set("Referrer-Policy", "same-origin");
         out.set("Content-Security-Policy",
