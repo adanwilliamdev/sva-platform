@@ -1,20 +1,17 @@
 package sva;
 
 import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Configuração lida das variáveis de ambiente (mesmos nomes da versão anterior). */
 public record Config(
-        String environment, String secretKey, int tokenMinutes, int port,
+        String environment, int tokenMinutes, int port,
         String dbUrl, String dbUser, String dbPassword, int dbPoolSize,
         Path uploadDir, int maxUploadMb, List<String> allowedExtensions,
         Rate loginLimit, Rate defaultLimit,
@@ -22,10 +19,6 @@ public record Config(
 
     /** Aprovadores, limites extras de requisição e cota de currículos. */
     public record Security(Set<String> adminEmails, Rate registerLimit, Rate accountLimit, int maxResumesPerUser) {}
-
-    private static final Logger LOG = Logger.getLogger(Config.class.getName());
-
-    public static final String DEFAULT_SECRET = "troque_por_um_segredo_forte_e_unico";
 
     public record Smtp(String host, int port, String user, String password, String from) {
         public boolean enabled() { return host != null && !host.isBlank(); }
@@ -56,11 +49,10 @@ public record Config(
         if (!List.of("development", "test", "production").contains(env)) {
             throw new IllegalStateException("ENVIRONMENT inválido: " + env);
         }
-        String secret = resolveSecret(env, env("SECRET_KEY", ""));
         List<String> ext = Arrays.stream(env("ALLOWED_RESUME_EXTENSIONS", ".pdf,.docx").split(","))
                 .map(s -> s.strip().toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty())
                 .map(s -> s.startsWith(".") ? s : "." + s).toList();
-        Config cfg = new Config(env, secret,
+        Config cfg = new Config(env,
                 Integer.parseInt(env("ACCESS_TOKEN_EXPIRE_MINUTES", "30")),
                 Integer.parseInt(env("PORT", "8080")),
                 env("DB_URL", "jdbc:postgresql://localhost:5432/sva_db"),
@@ -82,26 +74,6 @@ public record Config(
             throw new IllegalStateException("Defina SMTP_HOST: sem e-mail ninguém consegue confirmar a conta.");
         }
         return cfg;
-    }
-
-    /**
-     * O segredo publicado no repositório nunca é usado: quem o conhece forja qualquer sessão. Sem um
-     * SECRET_KEY próprio, produção não sobe; nos demais ambientes é gerado um aleatório a cada início.
-     */
-    static String resolveSecret(String environment, String configured) {
-        if (configured.isEmpty() || DEFAULT_SECRET.equals(configured)) {
-            if ("production".equals(environment)) {
-                throw new IllegalStateException("Defina um SECRET_KEY forte e único (openssl rand -hex 32).");
-            }
-            LOG.warning("SECRET_KEY não definida: usando um segredo aleatório. As sessões caem a cada reinício.");
-            byte[] random = new byte[32];
-            new SecureRandom().nextBytes(random);
-            return HexFormat.of().formatHex(random);
-        }
-        if (configured.length() < 32) {
-            throw new IllegalStateException("SECRET_KEY deve ter pelo menos 32 caracteres (openssl rand -hex 32).");
-        }
-        return configured;
     }
 
     public boolean production() { return "production".equals(environment); }
