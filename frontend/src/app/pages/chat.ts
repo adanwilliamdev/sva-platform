@@ -32,8 +32,8 @@ interface Messages {
               @if (c.unread) {
                 <span class="badge b-warning">{{ c.unread }}</span>
               }
-              <span class="badge b-info">{{ c.jobTitle }}</span>
-              <span class="subtle small"
+              <span class="job small muted">{{ c.jobTitle }}</span>
+              <span class="last small muted"
                 >{{ c.lastMessage?.slice(0, 60) }} {{ c.lastMessageTime | when: true }}</span
               >
             </a>
@@ -43,26 +43,28 @@ interface Messages {
         </aside>
         @if (current) {
           <section class="card chat-body">
-            <div class="msgs">
-              @if (before) {
-                <button class="btn ghost sm" type="button" (click)="history(0)">
-                  Voltar às mais recentes
-                </button>
-              }
-              @if (chat(); as data) {
-                @if (data.olderThan) {
-                  <button class="btn ghost sm" type="button" (click)="history(data.olderThan)">
-                    Ver mensagens anteriores
+            <div class="scroller">
+              <div class="msgs">
+                @if (before) {
+                  <button class="btn ghost sm" type="button" (click)="history(0)">
+                    Voltar às mais recentes
                   </button>
                 }
-                @for (m of data.messages; track m.id) {
-                  <div class="msg" [class.me]="m.mine">
-                    {{ m.message }}<span class="t">{{ m.createdAt | when: true }}</span>
-                  </div>
-                } @empty {
-                  <p class="muted small center">Nenhuma mensagem ainda. Diga olá!</p>
+                @if (chat(); as data) {
+                  @if (data.olderThan) {
+                    <button class="btn ghost sm" type="button" (click)="history(data.olderThan)">
+                      Ver mensagens anteriores
+                    </button>
+                  }
+                  @for (m of data.messages; track m.id) {
+                    <div class="msg" [class.me]="m.mine">
+                      {{ m.message }}<span class="t">{{ m.createdAt | when: true }}</span>
+                    </div>
+                  } @empty {
+                    <p class="muted small center">Nenhuma mensagem ainda. Diga olá!</p>
+                  }
                 }
-              }
+              </div>
             </div>
             <form class="cluster nowrap" (ngSubmit)="send()">
               <input
