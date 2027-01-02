@@ -83,6 +83,28 @@ class WebTest {
         assertEquals(302, good.statusCode());
     }
 
+    @Test
+    void jsonSessionApi() throws Exception {
+        HttpClient http = client();
+        HttpResponse<String> session = get(http, "/api/session");
+        assertEquals(200, session.statusCode());
+        assertTrue(session.body().contains("\"user\":null"));
+        Matcher token = Pattern.compile("\"csrfToken\":\"([^\"]+)\"").matcher(session.body());
+        assertTrue(token.find());
+
+        assertEquals(403, json(http, "/login", "wrong").statusCode());
+        HttpResponse<String> denied = json(http, "/login", token.group(1));
+        assertEquals(401, denied.statusCode());
+        assertTrue(denied.body().contains("message"));
+    }
+
+    private static HttpResponse<String> json(HttpClient client, String path, String csrf) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(base + path))
+                .header("Content-Type", "application/x-www-form-urlencoded").header("Accept", "application/json")
+                .header("X-CSRF-TOKEN", csrf).POST(HttpRequest.BodyPublishers.ofString("username=&password=")).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
     private static HttpClient client() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager())
                 .followRedirects(HttpClient.Redirect.NEVER).build();
