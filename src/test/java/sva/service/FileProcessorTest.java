@@ -12,7 +12,8 @@ import sva.Config;
 class FileProcessorTest {
     private static final Config CFG = new Config("test", "0123456789abcdef0123456789abcdef", 30, 0, "", "", "", 1,
             Path.of("target/uploads"), 5, List.of(".pdf", ".docx"), new Config.Rate(1, 1), new Config.Rate(1, 1),
-            false, "UTC", new Config.Smtp("", 587, "", "", ""), false);
+            false, "UTC", new Config.Smtp("", 587, "", "", ""), false,
+            new Config.Security(java.util.Set.of(), new Config.Rate(100, 60), new Config.Rate(100, 60), 10));
 
     @Test
     void extractsDocxTextWithoutExternalLibs() throws Exception {
