@@ -2,3 +2,4 @@ target/
 uploads/
 .env
 *.class
+src/main/resources/app/
