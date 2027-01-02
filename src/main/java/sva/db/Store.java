@@ -27,7 +27,8 @@ public final class Store {
     private static final RowMapper<User> USER = rs -> new User(rs.getInt("id"), rs.getString("email"),
             rs.getString("username"), rs.getString("hashed_password"), rs.getString("full_name"),
             rs.getString("user_type"), rs.getBoolean("is_active"), instant(rs, "created_at"),
-            rs.getInt("session_version"));
+            rs.getInt("session_version"), rs.getObject("email_verified_at") != null,
+            rs.getObject("approved_at") != null);
 
     private static final RowMapper<Job> JOB = rs -> new Job(rs.getInt("id"), rs.getInt("recruiter_id"),
             rs.getString("title"), rs.getString("company"), rs.getString("description"), rs.getString("requirements"),
@@ -97,7 +98,8 @@ public final class Store {
         return db.queryOne("""
                 with t as (delete from password_resets where token_hash = ? and expires_at > now()
                            returning user_id)
-                update users set hashed_password = ?, session_version = session_version + 1
+                update users set hashed_password = ?, session_version = session_version + 1,
+                                 email_verified_at = coalesce(email_verified_at, now())
                   from t where users.id = t.user_id
                 returning users.id""", rs -> 1, tokenHash, passwordHash).isPresent();
     }
@@ -116,6 +118,88 @@ public final class Store {
                      d6 as (delete from jobs where id in (select id from j)),
                      d7 as (delete from password_resets where user_id = ?)
                 delete from users where id = ?""", id, id, id, id, id, id, id);
+    }
+
+    /** Só regrava o hash (mesma senha, mais iterações): não encerra sessões. */
+    public void rehashPassword(int userId, String oldHash, String newHash) {
+        db.update("update users set hashed_password = ? where id = ? and hashed_password = ?", newHash, userId, oldHash);
+    }
+
+    public void insertEmailVerification(String tokenHash, int userId, Instant expires) {
+        db.transaction(() -> {
+            db.update("delete from email_verifications where user_id = ?", userId);
+            return db.update("insert into email_verifications (token_hash, user_id, expires_at) values (?, ?, ?)",
+                    tokenHash, userId, expires);
+        });
+    }
+
+    public boolean verifyEmail(String tokenHash) {
+        return db.queryOne("""
+                with t as (delete from email_verifications where token_hash = ? and expires_at > now()
+                           returning user_id)
+                update users set email_verified_at = now() from t where users.id = t.user_id
+                returning users.id""", rs -> 1, tokenHash).isPresent();
+    }
+
+    public List<User> pendingRecruiters() {
+        return db.query("""
+                select * from users where user_type = 'recruiter' and approved_at is null and is_active
+                   and email_verified_at is not null order by id""", USER);
+    }
+
+    public boolean approveRecruiter(int id) {
+        return db.update("""
+                update users set approved_at = now() where id = ? and user_type = 'recruiter'
+                   and approved_at is null and is_active and email_verified_at is not null""", id) == 1;
+    }
+
+    public boolean rejectRecruiter(int id) {
+        return db.update("""
+                update users set is_active = false, session_version = session_version + 1
+                 where id = ? and user_type = 'recruiter' and approved_at is null and is_active""", id) == 1;
+    }
+
+    /** Usado pelos dados de demonstração e testes. */
+    public void trustUser(int id) {
+        db.update("update users set email_verified_at = now(), approved_at = now() where id = ?", id);
+    }
+
+    /**
+     * Encerra a conta de um recrutador sem apagar o histórico dos candidatos: fecha as vagas, cancela as
+     * entrevistas agendadas e remove os dados pessoais. {@code suffix} deve ser aleatório.
+     */
+    public void anonymizeRecruiter(int id, String suffix) {
+        db.transaction(() -> {
+            db.update("update interviews set status = 'cancelled' where recruiter_id = ? and status = 'scheduled'", id);
+            db.update("update jobs set is_active = false where recruiter_id = ?", id);
+            db.update("delete from password_resets where user_id = ?", id);
+            db.update("delete from email_verifications where user_id = ?", id);
+            return db.update("""
+                    update users set email = ?, username = ?, hashed_password = '!', full_name = 'Conta excluída',
+                           is_active = false, approved_at = null, deleted_at = now(),
+                           session_version = session_version + 1
+                     where id = ?""", "removido-" + suffix + "@invalid", "removido-" + suffix, id);
+        });
+    }
+
+    /** Trava a linha do usuário até o fim da transação (serializa cadastros simultâneos de currículo). */
+    public void lockUser(int id) {
+        db.query("select id from users where id = ? for update", rs -> 1, id);
+    }
+
+    public int resumeCount(int userId) {
+        return db.queryOne("select count(*) from resumes where user_id = ?", rs -> rs.getInt(1), userId).orElse(0);
+    }
+
+    /** Currículos das candidaturas indicadas, numa só consulta; a chave é o id do currículo. */
+    public java.util.Map<Integer, Resume> resumesByIds(java.util.Collection<Integer> ids) {
+        java.util.Map<Integer, Resume> out = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            String marks = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+            db.query("select * from resumes where id in (" + marks + ")", RESUME, ids.toArray())
+                    .forEach(r -> out.put(r.id(), r));
+        }
+        return out;
     }
 
     public void revokeSessions(int userId) {
@@ -387,9 +471,11 @@ public final class Store {
                  where conversation_id = ? and sender_id <> ? and is_read = false""", conversationId, userId);
     }
 
-    public List<Message> messages(int conversationId) {
-        return db.query("select * from messages where conversation_id = ? order by created_at, id", MESSAGE,
-                conversationId);
+    /** As {@code limit} mensagens mais recentes com id menor que {@code beforeId}, em ordem cronológica. */
+    public List<Message> messages(int conversationId, int beforeId, int limit) {
+        return db.query("""
+                select * from (select * from messages where conversation_id = ? and id < ?
+                                order by id desc limit ?) m order by id""", MESSAGE, conversationId, beforeId, limit);
     }
 
     public Message insertMessage(int conversationId, int senderId, String text) {
