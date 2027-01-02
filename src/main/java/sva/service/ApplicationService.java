@@ -97,7 +97,9 @@ public final class ApplicationService {
             throw ApiException.conflict("Não é possível mudar a candidatura de “"
                     + application.status() + "” para “" + status + "”.");
         }
-        store.setApplicationStatus(applicationId, status);
+        if (!store.setApplicationStatus(applicationId, application.status(), status)) {
+            throw ApiException.conflict("A candidatura mudou enquanto você a avaliava. Recarregue a página.");
+        }
         store.userById(application.candidateId()).map(User::email).filter(e -> !e.isEmpty())
                 .ifPresent(email -> notifier.statusChanged(email, job.title(), status));
         return "Status da candidatura atualizado";
