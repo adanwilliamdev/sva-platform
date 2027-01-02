@@ -1,7 +1,9 @@
 package sva.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpHeaders;
@@ -17,6 +19,19 @@ final class Web {
     private static final String FLASH_ATTRIBUTE = "sva.flash";
 
     private Web() {}
+
+    /** O frontend Angular pede JSON; as páginas do servidor, HTML. */
+    static boolean wantsJson(HttpServletRequest http) {
+        String accept = http.getHeader("Accept");
+        return accept != null && accept.contains("application/json");
+    }
+
+    static void writeJson(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        String escaped = message.replace("\\", "\\\\").replace("\"", "\\\"");
+        response.getOutputStream().write(("{\"message\":\"" + escaped + "\"}").getBytes(StandardCharsets.UTF_8));
+    }
 
     static Request request(HttpServletRequest http) {
         User user = (User) http.getAttribute(USER_ATTRIBUTE);
